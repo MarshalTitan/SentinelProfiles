@@ -24,7 +24,7 @@ public sealed class MainWindow : Window
     private static readonly Vector2 ClassicMinimumWindowSize = new(680f, 560f);
 
     private static readonly SentinelModernAppLayoutOptions ModernLayout =
-        SentinelModernAppLayoutOptions.Default with { SecondarySidebarWidth = ProfilePaneWidth };
+        SentinelModernAppLayoutOptions.Compact with { SecondarySidebarWidth = ProfilePaneWidth };
 
     private static readonly SentinelModernNavItem[] ModernPrimaryNavigation =
     [
@@ -80,6 +80,7 @@ public sealed class MainWindow : Window
     private readonly Action requestModernCollapse;
     private readonly Action requestModernClose;
     private readonly Action<SentinelModernIconDrawContext> drawModernPluginIcon;
+    private SentinelWindowOpacity Opacity => new(configuration.WindowOpacity, value => configuration.WindowOpacity = value, saveConfiguration);
     private readonly Action drawModernSearchControl;
     private readonly Action drawModernFilterControl;
     private readonly Action drawModernClassicThemeControl;
@@ -128,7 +129,8 @@ public sealed class MainWindow : Window
         drawModernSecondaryNavigation = DrawModernProfileNavigation;
         requestModernCollapse = RequestModernCollapse;
         requestModernClose = RequestModernClose;
-        drawModernPluginIcon = DrawModernPluginIcon;
+        var crest = new SentinelPluginCrest(Plugin.TextureProvider, Path.Combine(Path.GetDirectoryName(typeof(Plugin).Assembly.Location)!, "assets", "icon.png"));
+        drawModernPluginIcon = context => crest.Draw(context, DrawModernPluginIcon);
         drawModernSearchControl = DrawModernSearchControl;
         drawModernFilterControl = DrawModernFilterControl;
         drawModernClassicThemeControl = DrawModernClassicThemeControl;
@@ -148,19 +150,20 @@ public sealed class MainWindow : Window
         modernThemeActive = SentinelThemeState<ModernPage>.NormalizeTheme(configuration.Theme)
                             == SentinelThemeKind.Modern;
 
+        SentinelWindowOpacity.Prepare(configuration.WindowOpacity, modernThemeActive);
         if (modernThemeActive)
         {
             var scale = ImGuiHelpers.GlobalScale;
             Flags = SentinelModernWindowChrome.UseCustomHeader(classicWindowFlags);
             modernStyle.PushAppShell(scale);
-            var headerHeight = SentinelModernAppLayoutOptions.Default.HeaderHeight * scale;
-            var shellMinimum = SentinelModernAppLayout.MinimumWindowSize(scale, hasSecondarySidebar: true, options: ModernLayout);
-            var collapsedMinimum = SentinelModernAppLayout.MinimumWindowSize(scale, hasSecondarySidebar: false);
+            var headerHeight = SentinelModernAppLayoutOptions.Compact.HeaderHeight;
+            var shellMinimum = SentinelModernAppLayout.MinimumWindowSize(hasSecondarySidebar: true, options: ModernLayout);
+            var collapsedMinimum = SentinelModernAppLayout.MinimumWindowSize(hasSecondarySidebar: false, options: ModernLayout);
             SizeConstraints = new WindowSizeConstraints
             {
                 MinimumSize = configuration.ModernWindowCollapsed
                     ? new Vector2(collapsedMinimum.X, headerHeight)
-                    : Vector2.Max(ClassicMinimumWindowSize * scale, shellMinimum),
+                    : Vector2.Max(ClassicMinimumWindowSize, shellMinimum),
                 MaximumSize = configuration.ModernWindowCollapsed
                     ? new Vector2(float.MaxValue, headerHeight)
                     : new Vector2(float.MaxValue, float.MaxValue),
@@ -174,7 +177,7 @@ public sealed class MainWindow : Window
         else
         {
             Flags = classicWindowFlags;
-            SizeConstraints = new WindowSizeConstraints { MinimumSize = ClassicMinimumWindowSize * ImGuiHelpers.GlobalScale };
+            SizeConstraints = new WindowSizeConstraints { MinimumSize = ClassicMinimumWindowSize };
         }
 
         if (pendingModernSize is { } requestedSize)
@@ -214,6 +217,7 @@ public sealed class MainWindow : Window
 
     private void DrawClassicShell()
     {
+        Opacity.DrawClassic(ImGuiHelpers.GlobalScale);
         DrawStatusHeader();
         ImGui.Spacing();
         ImGui.Separator();
@@ -240,6 +244,8 @@ public sealed class MainWindow : Window
             GetModernPageId())
         {
             DrawPluginIcon = drawModernPluginIcon,
+            WindowOpacity = Opacity,
+            CanvasOpacity = SentinelWindowOpacity.Normalize(configuration.WindowOpacity),
             Scale = ImGuiHelpers.GlobalScale,
             DeltaTime = ImGui.GetIO().DeltaTime,
             ReducedMotion = pluginInterface.UiBuilder.ShouldUseReducedMotion,
@@ -638,8 +644,8 @@ public sealed class MainWindow : Window
         configuration.ModernExpandedWidth = modernFrameWindowSize.X / scale;
         configuration.ModernExpandedHeight = modernFrameWindowSize.Y / scale;
         pendingModernSize = new Vector2(
-            modernFrameWindowSize.X,
-            SentinelModernAppLayoutOptions.Default.HeaderHeight * scale);
+            configuration.ModernExpandedWidth,
+            SentinelModernAppLayoutOptions.Compact.HeaderHeight);
         configuration.ModernWindowCollapsed = true;
         saveConfiguration();
     }
@@ -649,11 +655,11 @@ public sealed class MainWindow : Window
         var scale = ImGuiHelpers.GlobalScale;
         var minimumWidth = SentinelModernAppLayout.MinimumWindowSize(scale, hasSecondarySidebar: false).X;
         var currentWidth = modernFrameWindowSize.X > 0f
-            ? modernFrameWindowSize.X
-            : MathF.Max(minimumWidth, configuration.ModernExpandedWidth * scale);
+            ? modernFrameWindowSize.X / scale
+            : MathF.Max(minimumWidth, configuration.ModernExpandedWidth);
         pendingModernSize = new Vector2(
             currentWidth,
-            MathF.Max(ClassicMinimumWindowSize.Y, configuration.ModernExpandedHeight) * scale);
+            MathF.Max(ClassicMinimumWindowSize.Y, configuration.ModernExpandedHeight));
         configuration.ModernWindowCollapsed = false;
         saveConfiguration();
     }
@@ -782,14 +788,17 @@ public sealed class MainWindow : Window
 
         // A drag can reorder and persist the underlying list during this very frame.
         // Render a snapshot so releasing the drag never invalidates this enumerator.
+        var lastApplied = profiles.LastAppliedProfile;
+        var matched = !coordinator.IsBusy && driftDetector.Evaluate(lastApplied, discovery.Snapshot).State == DriftState.Matched;
         foreach (var profile in profiles.Profiles.ToArray())
         {
             var selected = profiles.SelectedProfile?.Id == profile.Id;
-            var suffix = profiles.LastAppliedProfile?.Id == profile.Id ? "  • Last" : string.Empty;
+            var isLast = lastApplied?.Id == profile.Id;
+            var suffix = isLast ? (matched ? "  Matched" : "  Last applied") : string.Empty;
             var label = profile.Name + suffix;
             var scale = ImGuiHelpers.GlobalScale;
             var width = MathF.Max(1f, ImGui.GetContentRegionAvail().X);
-            if (modern && ImGui.CalcTextSize(label).X + 24f * scale <= width)
+            if (modern && !(isLast && matched) && ImGui.CalcTextSize(label).X + 24f * scale <= width)
             {
                 if (SentinelModernSecondaryNavigation.Item(
                         $"SentinelProfiles.Profile.{profile.Id:N}",
@@ -808,6 +817,11 @@ public sealed class MainWindow : Window
             var height = MathF.Max(ImGui.GetFrameHeight(),
                 ImGui.CalcTextSize(label, false, textWidth).Y + 2f * padding.Y);
             var origin = ImGui.GetCursorScreenPos();
+            if (isLast && matched)
+            {
+                var background = new Vector4(0.08f, 0.24f, 0.16f, 0.9f);
+                ImGui.GetWindowDrawList().AddRectFilled(origin, origin + new Vector2(width, height), ImGui.GetColorU32(background), 5f * scale);
+            }
             if (ImGui.Selectable($"##profile-{profile.Id}", selected,
                     ImGuiSelectableFlags.None, new Vector2(width, height)))
             {
