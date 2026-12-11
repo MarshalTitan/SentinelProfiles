@@ -14,7 +14,7 @@ namespace SentinelProfiles.UI;
 
 public sealed class MainWindow : Window
 {
-    private const float ProfilePaneWidth = 235f;
+    private const float ProfilePaneWidth = 215f;
     private const float CompactStateButtonPadding = 4f;
     private const float CompactStateButtonSpacing = 4f;
     private static readonly byte[] ProfileOrderDragMarker = [1];
@@ -80,6 +80,7 @@ public sealed class MainWindow : Window
     private readonly Action requestModernCollapse;
     private readonly Action requestModernClose;
     private readonly Action<SentinelModernIconDrawContext> drawModernPluginIcon;
+    private SentinelWindowOpacity.ForegroundScope classicOpacity;
     private SentinelWindowOpacity Opacity => new(configuration.WindowOpacity, value => configuration.WindowOpacity = value, saveConfiguration);
     private readonly Action drawModernSearchControl;
     private readonly Action drawModernFilterControl;
@@ -179,6 +180,7 @@ public sealed class MainWindow : Window
         {
             Flags = classicWindowFlags;
             SizeConstraints = new WindowSizeConstraints { MinimumSize = ClassicMinimumWindowSize };
+            classicOpacity = SentinelWindowOpacity.PushForeground(configuration.WindowOpacity);
         }
 
         if (pendingModernSize is { } requestedSize)
@@ -195,6 +197,8 @@ public sealed class MainWindow : Window
 
     public override void PostDraw()
     {
+        classicOpacity.Dispose();
+        classicOpacity = default;
         if (modernThemeActive)
             modernStyle.Pop();
     }
@@ -207,6 +211,7 @@ public sealed class MainWindow : Window
         else
             DrawClassicShell();
 
+        using var modalOpacity = SentinelWindowOpacity.PushForeground(modernThemeActive ? configuration.WindowOpacity : 1f);
         DrawModals();
     }
 
@@ -699,7 +704,7 @@ public sealed class MainWindow : Window
             var size = ImGui.CalcTextSize(glyph);
             drawList.AddText(
                 minimum + (((maximum - minimum) - size) * 0.5f),
-                ImGui.ColorConvertFloat4ToU32(colour),
+                ImGui.GetColorU32(colour),
                 glyph);
         }
         finally
@@ -1148,7 +1153,8 @@ public sealed class MainWindow : Window
                              CompactStateButtonPadding * scale,
                              CompactStateButtonSpacing * scale)
                          + 2f * style.CellPadding.X + 2f * scale;
-        var currentWidth = MathF.Max(130f * scale, ImGui.CalcTextSize("Current State").X + 18f * scale);
+        var currentWidth = MathF.Max(ImGui.CalcTextSize("Current State").X + 8f * scale,
+            ImGui.CalcTextSize("Disabled").X + (modern ? 20f : 8f) * scale);
         var selectionWidth = ImGui.GetFrameHeight();
         var compact = ImGui.GetContentRegionAvail().X
             < selectionWidth + currentWidth + stateWidth + 180f * scale + 8f * style.CellPadding.X;
