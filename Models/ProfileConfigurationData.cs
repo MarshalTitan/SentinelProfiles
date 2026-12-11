@@ -28,6 +28,8 @@ public class ProfileConfigurationData
     /// <summary>
     /// Custom Sentinel Modern header state. Classic continues to use ImGui's native window controls.
     /// </summary>
+    public float WindowOpacity { get; set; } = 1f;
+
     public bool ModernWindowCollapsed { get; set; }
 
     /// <summary>
