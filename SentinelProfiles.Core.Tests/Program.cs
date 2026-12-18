@@ -15,6 +15,7 @@ var tests = new (string Name, Func<Task> Run)[]
     ("Saved profile order moves and persists without changing selection or rules", TestProfileReordering),
     ("SQLite lock retries keep the latest profile settings and reject other errors", TestConfigurationSaveRetries),
     ("Configuration data round-trips and normalizes", TestSerialization),
+    ("Saved themes survive reload and unknown values recover to Classic", TestSavedThemes),
     ("Schema-one configurations migrate explicitly to Classic", TestThemeMigration),
     ("Modern minimized window state and expanded size persist", TestModernWindowStatePersistence),
     ("Apply orders disables before enables and leaves unmanaged plugins alone", TestApplyOrdering),
@@ -232,6 +233,18 @@ static Task TestSerialization()
     Assert(normalized.LastAppliedProfile?.Name == "PvP", "Last-applied ID should round-trip.");
     Assert(normalized.LastAppliedProfile?.GetState("someplugin") == ProfilePluginState.Disable, "InternalName map should normalize to case-insensitive lookup.");
     Assert(restored.Theme == 1, "The selected Sentinel Modern theme should round-trip.");
+    return Task.CompletedTask;
+}
+
+static Task TestSavedThemes()
+{
+    foreach (var theme in new[] { 0, 1, 2, -1, 99 })
+    {
+        var json = JsonSerializer.Serialize(new ProfileConfigurationData { Theme = theme });
+        var data = JsonSerializer.Deserialize<ProfileConfigurationData>(json)!;
+        _ = new ProfileService(data, new PluginSafetyPolicy(), () => { });
+        Assert(data.Theme == (theme is >= 0 and <= 2 ? theme : 0), $"Unexpected theme for {theme}.");
+    }
     return Task.CompletedTask;
 }
 

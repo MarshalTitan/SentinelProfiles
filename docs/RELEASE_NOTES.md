@@ -1,3 +1,7 @@
+# Sentinel Profiles 0.2.2.0
+
+Modern 3 Obsidian is the initial layout on a fresh installation. Change themes under Appearance. Text size, sidebar style and reduced motion are saved for Obsidian. The quick switch menu follows the selected theme. Saved Classic and Modern 2 preferences, profiles, server info settings and application policy are preserved.
+
 # Navigation polish - 0.2.1.17
 
 Mouse activation now clears rounded focus/hover decoration after pointer exit; keyboard/controller focus keeps its visible cue. Native focus and button callbacks are unchanged.

@@ -34,19 +34,14 @@ profile applied and reports whether its explicitly managed plugins still match.
   and failed results without rolling back successful changes.
 - Detects drift only from explicit Enable/Disable rules. Leave Alone never
   contributes to drift.
-- Offers **Classic** and **Sentinel Modern** configuration themes. Modern uses
-  the canonical `MarshalTitan.SentinelCore.UI` 0.3.1 application shell,
-  navigation, glass cards, responsive settings rows, switches, status pills,
-  styling, motion, and ambient treatment; there is no runtime dependency on
-  another installed Sentinel plugin.
-- Sentinel Modern uses one compact custom header, a real-icon primary rail,
-  a scrollable text-only profile sidebar, a continuous unified surface, and
-  right-side profile or appearance content. Navigation never stacks.
-- Follows Dalamud's reduced-motion preference and uses Core's stronger `0.9`
-  procedural ambient treatment without copying shared palette or paint code.
-- Migrates existing schema-one users explicitly to Classic without changing
-  saved profiles, the selected profile, the last-applied profile, or window
-  placement. Sentinel Modern remains an opt-in presentation choice.
+- Uses **Modern 3 Obsidian** on fresh installations. **Appearance** lets you
+  choose a theme and adjust Obsidian text size, motion and sidebar labels.
+  Select **Modern 2** or **Classic** to return to an earlier layout.
+- Keeps existing theme settings and migrates schema-one users to Classic.
+  Theme changes preserve profile rules, the selected and last-applied profiles,
+  the server info setting and saved window dimensions.
+- Includes SentinelCore.UI in the plugin package. The editor and server info
+  quick switch menu work without another installed Sentinel plugin.
 - Protects `SentinelProfiles` from being configured for self-unload. The safety
   policy is centralized so more protected InternalNames can be added later.
 - Never edits another plugin's settings.
@@ -210,10 +205,9 @@ bin/Release/SentinelProfiles/latest.zip
 - `Services/ApplicationCoordinator.cs` — lifecycle, progress, results, and
   shutdown cancellation.
 - `UI/MainWindow.cs` — profile list, editor, bulk controls, status, and reports.
-- `.packages/SentinelCore/v0.3.1.0/` — exact release packages pinned from
-  SentinelCore tag `v0.3.1.0` / commit `300703b360a58fb4b73bf7675d31fe8cab4614cd`.
-  The vendored `MarshalTitan.SentinelCore.UI.0.3.1.nupkg` SHA-256 is
-  `e1a9ce4e1ce36042c0fcd53f4c23874d918640be10eef16c21f1cd436c6ba747`.
+- `UI/MainWindow.Obsidian.cs` — shared Obsidian shell and scrollable editor panels.
+- `sentinelcore-packages.json` — SentinelCore package versions and SHA-256 hashes.
+  Run `.github/scripts/Prepare-NavigationCore.ps1` before restoring locked packages.
 - `SentinelProfiles.Core.Tests/` — dependency-free executable core test suite.
 
 ## Project boundaries

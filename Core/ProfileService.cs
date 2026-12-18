@@ -195,7 +195,7 @@ public sealed class ProfileService
             didChange = true;
         }
 
-        if (configuration.Theme is < 0 or > 1)
+        if (configuration.Theme is < 0 or > 2)
         {
             configuration.Theme = 0;
             didChange = true;

@@ -12,7 +12,7 @@ using SentinelProfiles.Services;
 
 namespace SentinelProfiles.UI;
 
-public sealed class MainWindow : Window
+public sealed partial class MainWindow : Window
 {
     private const float ProfilePaneWidth = 215f;
     private const float CompactStateButtonPadding = 4f;
@@ -38,7 +38,6 @@ public sealed class MainWindow : Window
         },
     ];
 
-    private static readonly string[] ConfigurationThemes = ["Classic", "Sentinel Modern"];
 
     private static readonly string[] FilterLabels =
     [
@@ -84,7 +83,6 @@ public sealed class MainWindow : Window
     private SentinelWindowOpacity Opacity => new(configuration.WindowOpacity, value => configuration.WindowOpacity = value, saveConfiguration);
     private readonly Action drawModernSearchControl;
     private readonly Action drawModernFilterControl;
-    private readonly Action drawModernClassicThemeControl;
     private readonly ImGuiWindowFlags classicWindowFlags;
 
     private string search = string.Empty;
@@ -115,6 +113,9 @@ public sealed class MainWindow : Window
         : base("Sentinel Profiles##SentinelProfiles-Main")
     {
         this.configuration = configuration;
+        Fonts = new ObsidianFonts(pluginInterface);
+        selectObsidianPage = SelectObsidianPage;
+        drawObsidianPage = DrawObsidianPage;
         this.pluginInterface = pluginInterface;
         this.log = log;
         this.profiles = profiles;
@@ -135,10 +136,9 @@ public sealed class MainWindow : Window
         drawModernPluginIcon = context => crest.Draw(context, DrawModernPluginIcon);
         drawModernSearchControl = DrawModernSearchControl;
         drawModernFilterControl = DrawModernFilterControl;
-        drawModernClassicThemeControl = DrawModernClassicThemeControl;
         classicWindowFlags = Flags;
 
-        Size = new Vector2(1080, 720);
+        Size = configuration.Theme == Obsidian.Theme ? new Vector2(1200, 820) : new Vector2(1080, 720);
         SizeCondition = ImGuiCond.FirstUseEver;
         SizeConstraints = new WindowSizeConstraints
         {
@@ -149,8 +149,9 @@ public sealed class MainWindow : Window
     public override void PreDraw()
     {
         modernStyle.Pop();
-        modernThemeActive = SentinelThemeState<ModernPage>.NormalizeTheme(configuration.Theme)
-                            == SentinelThemeKind.Modern;
+        var theme = SentinelThemeState<ModernPage>.NormalizeTheme(configuration.Theme);
+        obsidian = theme == SentinelThemeKind.Obsidian;
+        modernThemeActive = obsidian || theme == SentinelThemeKind.Modern;
 
         SentinelWindowOpacity.Prepare(configuration.WindowOpacity, modernThemeActive);
         if (modernThemeActive)
@@ -158,6 +159,11 @@ public sealed class MainWindow : Window
             var scale = ImGuiHelpers.GlobalScale;
             Flags = SentinelModernWindowChrome.UseCustomHeader(classicWindowFlags);
             modernStyle.PushAppShell(scale);
+            if (obsidian)
+            {
+                Flags |= ImGuiWindowFlags.NoBackground;
+                obsidianStyle = ObsidianStyle.Push(configuration.Design, Fonts);
+            }
             var headerHeight = SentinelModernAppLayoutOptions.Compact.HeaderHeight;
             var shellMinimum = SentinelModernAppLayout.MinimumWindowSize(hasSecondarySidebar: true, options: ModernLayout);
             var collapsedMinimum = SentinelModernAppLayout.MinimumWindowSize(hasSecondarySidebar: false, options: ModernLayout);
@@ -199,6 +205,8 @@ public sealed class MainWindow : Window
     {
         classicOpacity.Dispose();
         classicOpacity = default;
+        obsidianStyle.Dispose();
+        obsidianStyle = default;
         if (modernThemeActive)
             modernStyle.Pop();
     }
@@ -206,7 +214,9 @@ public sealed class MainWindow : Window
     public override void Draw()
     {
         discovery.RefreshIfDue();
-        if (modernThemeActive)
+        if (obsidian)
+            DrawObsidianShell();
+        else if (modernThemeActive)
             DrawModernShell();
         else
             DrawClassicShell();
@@ -217,13 +227,14 @@ public sealed class MainWindow : Window
 
     public void Dispose()
     {
+        Fonts.Dispose();
         modernStyle.Dispose();
         modernShellState.Dispose();
     }
 
     private void DrawClassicShell()
     {
-        Opacity.DrawClassic(ImGuiHelpers.GlobalScale);
+        Opacity.DrawClassic(UiScale);
         DrawStatusHeader();
         ImGui.Spacing();
         ImGui.Separator();
@@ -411,7 +422,7 @@ public sealed class MainWindow : Window
             if (!visible)
                 return;
 
-            SentinelModernSecondaryNavigation.GroupLabel("Profiles");
+            if (!obsidian) SentinelModernSecondaryNavigation.GroupLabel("Profiles");
             ImGui.Spacing();
             DrawProfileList(true);
             ImGui.Spacing();
@@ -455,11 +466,11 @@ public sealed class MainWindow : Window
                 "SentinelProfiles.Modern2.Empty",
                 new SentinelModernGlassCardOptions
                 {
-                    Accent = SentinelModernPalette.Accent,
+                    Accent = SentinelThemePalette.Accent,
                     AccentStrength = 0.10f,
                     Elevated = true,
                 },
-                ImGuiHelpers.GlobalScale);
+                UiScale);
             if (emptyCard.IsVisible)
             {
                 var emptyVisible = ImGui.BeginChild("##SentinelProfiles.EmptyScroll", Vector2.Zero);
@@ -492,11 +503,11 @@ public sealed class MainWindow : Window
             "SentinelProfiles.Modern2.Editor",
             new SentinelModernGlassCardOptions
             {
-                Accent = SentinelModernPalette.Accent,
+                Accent = SentinelThemePalette.Accent,
                 AccentStrength = 0.08f,
                 Elevated = true,
             },
-            ImGuiHelpers.GlobalScale);
+            UiScale);
         if (!editorCard.IsVisible)
             return;
 
@@ -523,11 +534,11 @@ public sealed class MainWindow : Window
             "SentinelProfiles.Modern2.Appearance",
             new SentinelModernGlassCardOptions
             {
-                Accent = SentinelModernPalette.Violet,
+                Accent = SentinelThemePalette.Violet,
                 AccentStrength = 0.12f,
                 Elevated = true,
             },
-            ImGuiHelpers.GlobalScale);
+            UiScale);
         if (!card.IsVisible)
             return;
 
@@ -537,37 +548,31 @@ public sealed class MainWindow : Window
             if (!visible)
                 return;
 
-            SentinelModernUi.SectionHeader("Theme");
-            SentinelModernSettingsRow.Draw(
-                "SentinelProfiles.Modern2.Theme",
-                "Sentinel Modern 2",
-                "Switch back to the original Classic layout. Profiles and every saved setting are preserved.",
-                drawModernClassicThemeControl,
-                layoutOptions: SentinelModernSettingsRowLayoutOptions.Default with
-                {
-                    PreferredControlWidth = 190f,
-                    MinimumControlWidth = 190f,
-                },
-                scale: ImGuiHelpers.GlobalScale);
-
-            ImGui.Spacing();
-            DrawServerInfoSetting();
-            ImGui.Spacing();
-            var reducedMotion = pluginInterface.UiBuilder.ShouldUseReducedMotion;
-            SentinelModernStatusPill.Draw(
-                new SentinelModernStatusPillOptions(
-                    reducedMotion ? "REDUCED MOTION" : "STANDARD MOTION",
-                    reducedMotion ? SentinelModernPillTone.Neutral : SentinelModernPillTone.Accent)
-                {
-                    Tooltip = "Motion follows Dalamud's accessibility preference.",
-                },
-                modernShellState.Motion,
-                ImGuiHelpers.GlobalScale);
+            DrawAppearanceControls();
         }
         finally
         {
             ImGui.EndChild();
         }
+    }
+
+    private void DrawAppearanceControls()
+    {
+        DrawThemeSelector();
+
+        ImGui.Spacing();
+        DrawServerInfoSetting();
+        ImGui.Spacing();
+        var reducedMotion = pluginInterface.UiBuilder.ShouldUseReducedMotion || (obsidian && configuration.Design.ReducedMotion);
+        SentinelModernStatusPill.Draw(
+            new SentinelModernStatusPillOptions(
+                reducedMotion ? "REDUCED MOTION" : "STANDARD MOTION",
+                reducedMotion ? SentinelModernPillTone.Neutral : SentinelModernPillTone.Accent)
+            {
+                Tooltip = "Dalamud accessibility settings can also reduce motion.",
+            },
+            modernShellState.Motion,
+            UiScale);
     }
 
     private SentinelModernStatusPillOptions GetModernStatusPill()
@@ -620,7 +625,7 @@ public sealed class MainWindow : Window
     public void OpenAndExpand()
     {
         IsOpen = true;
-        if (SentinelThemeState<ModernPage>.NormalizeTheme(configuration.Theme) == SentinelThemeKind.Modern
+        if (SentinelThemeState<ModernPage>.NormalizeTheme(configuration.Theme) != SentinelThemeKind.Classic
             && configuration.ModernWindowCollapsed)
         {
             ExpandModernWindow();
@@ -678,7 +683,7 @@ public sealed class MainWindow : Window
             context.DrawList,
             context.Minimum,
             context.Maximum,
-            SentinelModernPalette.Text);
+            SentinelThemePalette.Text);
 
     private static void DrawModernNavigationIcon(
         FontAwesomeIcon icon,
@@ -726,27 +731,12 @@ public sealed class MainWindow : Window
         saveConfiguration();
     }
 
-    private void DrawModernClassicThemeControl()
-    {
-        if (!SentinelModernActionDock.PrimaryButton(
-                "SentinelProfiles.SwitchClassic",
-                "Switch to Classic",
-                new Vector2(ImGui.CalcItemWidth(), ImGui.GetFrameHeight()),
-                ImGuiHelpers.GlobalScale))
-        {
-            return;
-        }
-
-        configuration.Theme = (int)SentinelThemeKind.Classic;
-        saveConfiguration();
-    }
-
     private void DrawServerInfoSetting()
     {
         var show = configuration.ShowProfileInServerInfoBar;
         var changed = modernThemeActive
             ? SentinelModernSwitch.Draw("profile-server-info", "Show profile in server info bar",
-                ref show, modernShellState.Motion, ImGuiHelpers.GlobalScale)
+                ref show, modernShellState.Motion, UiScale)
             : ImGui.Checkbox("Show profile in server info bar", ref show);
         if (changed)
         {
@@ -759,18 +749,14 @@ public sealed class MainWindow : Window
     private void DrawThemeSelector()
     {
         var selectedTheme = (int)SentinelThemeState<ModernPage>.NormalizeTheme(configuration.Theme);
-        ImGui.SetNextItemWidth(modernThemeActive ? -1f : 180f * ImGuiHelpers.GlobalScale);
-        if (!ImGui.Combo(
-                "Theme##SentinelProfiles-Theme",
-                ref selectedTheme,
-                ConfigurationThemes,
-                ConfigurationThemes.Length))
+        if (ObsidianStyle.SelectTheme(ref selectedTheme))
         {
-            return;
+            configuration.Theme = selectedTheme;
+            saveConfiguration();
         }
 
-        configuration.Theme = selectedTheme;
-        saveConfiguration();
+        if (obsidian)
+            DrawObsidianSettings();
     }
 
     private void DrawProfilesPane()
@@ -802,7 +788,7 @@ public sealed class MainWindow : Window
             var isLast = lastApplied?.Id == profile.Id;
             var suffix = isLast ? (matched ? "  Matched" : "  Last applied") : string.Empty;
             var label = profile.Name + suffix;
-            var scale = ImGuiHelpers.GlobalScale;
+            var scale = UiScale;
             var width = MathF.Max(1f, ImGui.GetContentRegionAvail().X);
             if (modern && !(isLast && matched) && ImGui.CalcTextSize(label).X + 24f * scale <= width)
             {
@@ -871,7 +857,7 @@ public sealed class MainWindow : Window
 
     private void DrawProfileActions(bool modern = false)
     {
-        var scale = ImGuiHelpers.GlobalScale;
+        var scale = UiScale;
         ImGui.BeginDisabled(coordinator.IsBusy);
 
         var create = modern
@@ -908,11 +894,13 @@ public sealed class MainWindow : Window
             ? -1
             : profiles.Profiles.ToList().FindIndex(profile => profile.Id == selectedProfile.Id);
         var moveWidth = MathF.Max(1f, (ImGui.GetContentRegionAvail().X - ImGui.GetStyle().ItemSpacing.X) / 2f);
+        var stack = obsidian && moveWidth < ImGui.CalcTextSize("Move Down").X + 2 * ImGui.GetStyle().FramePadding.X;
+        if (stack) moveWidth = -1f;
         ImGui.BeginDisabled(selectedIndex <= 0);
         if (ImGui.Button("Move Up", new Vector2(moveWidth, 0f)) && selectedProfile is not null)
             profiles.MoveProfile(selectedProfile.Id, profiles.Profiles[selectedIndex - 1].Id, false);
         ImGui.EndDisabled();
-        ImGui.SameLine();
+        if (!stack) ImGui.SameLine();
         ImGui.BeginDisabled(selectedIndex < 0 || selectedIndex >= profiles.Profiles.Count - 1);
         if (ImGui.Button("Move Down", new Vector2(moveWidth, 0f)) && selectedProfile is not null)
             profiles.MoveProfile(selectedProfile.Id, profiles.Profiles[selectedIndex + 1].Id, true);
@@ -977,7 +965,11 @@ public sealed class MainWindow : Window
             ImGui.TextWrapped("Editing desired states does not change live plugins. Apply the profile when ready.");
         }
 
-        if (modern)
+        if (obsidian)
+        {
+            DrawObsidianEditorControls();
+        }
+        else if (modern)
         {
             DrawModernEditorControls();
         }
@@ -1011,7 +1003,7 @@ public sealed class MainWindow : Window
 
     private void DrawModernEditorControls()
     {
-        var scale = ImGuiHelpers.GlobalScale;
+        var scale = UiScale;
         SentinelModernSettingsRow.Draw(
             "SentinelProfiles.Modern2.Search",
             "Search",
@@ -1102,6 +1094,9 @@ public sealed class MainWindow : Window
         IReadOnlyList<PluginEditorRow> rows)
     {
         ImGui.TextDisabled($"{rows.Count} shown  |  {selectedPlugins.Count} selected");
+        if (obsidian && selectedPlugins.Count == 0)
+            return;
+
         ImGui.BeginDisabled(selectedPlugins.Count == 0 || coordinator.IsBusy);
         ImGui.TextWrapped("Set Selected:");
         PushCompactStateButtonStyle();
@@ -1144,7 +1139,7 @@ public sealed class MainWindow : Window
                     | ImGuiTableFlags.ScrollY
                     | ImGuiTableFlags.SizingStretchProp;
 
-        var scale = ImGuiHelpers.GlobalScale;
+        var scale = UiScale;
         var style = ImGui.GetStyle();
         var stateWidth = ProfileEditorLayout.MinimumInlineWidth(
                              ImGui.CalcTextSize("Enable").X,
@@ -1155,7 +1150,7 @@ public sealed class MainWindow : Window
                          + 2f * style.CellPadding.X + 2f * scale;
         var currentWidth = MathF.Max(ImGui.CalcTextSize("Current State").X + 8f * scale,
             ImGui.CalcTextSize("Disabled").X + (modern ? 20f : 8f) * scale);
-        var selectionWidth = ImGui.GetFrameHeight();
+        var selectionWidth = obsidian ? MathF.Ceiling(ImGui.GetFontSize() * 2.65f) : ImGui.GetFrameHeight();
         var compact = ImGui.GetContentRegionAvail().X
             < selectionWidth + currentWidth + stateWidth + 180f * scale + 8f * style.CellPadding.X;
         // Keep a usable table viewport even when wrapped controls consume the card's height.
@@ -1187,7 +1182,7 @@ public sealed class MainWindow : Window
             else
             {
                 var selected = selectedPlugins.Contains(row.InternalName);
-                if (ImGui.Checkbox("##selected", ref selected))
+                if (ObsidianStyle.Checkbox("##selected", ref selected))
                 {
                     if (selected)
                         selectedPlugins.Add(row.InternalName);
@@ -1308,7 +1303,7 @@ public sealed class MainWindow : Window
         }
 
         var spaces = " ";
-        while (ImGui.CalcTextSize(spaces).X < iconWidth + 5f * ImGuiHelpers.GlobalScale)
+        while (ImGui.CalcTextSize(spaces).X < iconWidth + 5f * UiScale)
             spaces += " ";
         return spaces + label;
     }
@@ -1327,7 +1322,7 @@ public sealed class MainWindow : Window
         tint.W *= ImGui.GetStyle().Alpha;
         DrawFontAwesomeIcon(icon, ImGui.GetWindowDrawList(),
             new Vector2(left, minimum.Y),
-            new Vector2(left + placeholderWidth - 5f * ImGuiHelpers.GlobalScale, maximum.Y),
+            new Vector2(left + placeholderWidth - 5f * UiScale, maximum.Y),
             tint);
         return clicked;
     }
@@ -1369,13 +1364,13 @@ public sealed class MainWindow : Window
         Vector4 classicColour,
         bool modern)
     {
-        var scale = ImGuiHelpers.GlobalScale;
+        var scale = UiScale;
         if (modern && ImGui.CalcTextSize(text).X + 18f * scale <= ImGui.GetContentRegionAvail().X)
             SentinelModernUi.StatusChip(text, modernTone, scale);
         else
         {
             ImGui.PushStyleColor(ImGuiCol.Text,
-                modern ? SentinelModernPalette.ForStatus(modernTone) : classicColour);
+                modern ? SentinelThemePalette.ForStatus(modernTone) : classicColour);
             ImGui.TextWrapped(text);
             ImGui.PopStyleColor();
         }
@@ -1413,7 +1408,7 @@ public sealed class MainWindow : Window
     private static void PushCompactStateButtonStyle()
     {
         var style = ImGui.GetStyle();
-        var scale = ImGuiHelpers.GlobalScale;
+        var scale = UiScale;
         ImGui.PushStyleVar(ImGuiStyleVar.FramePadding,
             new Vector2(CompactStateButtonPadding * scale, style.FramePadding.Y));
         ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing,
@@ -1424,6 +1419,8 @@ public sealed class MainWindow : Window
     {
         if (selected)
         {
+            if (ObsidianStyle.Active)
+                color = Obsidian.Color(color == EnableButton ? 0x17634cu : color == DisableButton ? 0x813d3du : 0x43484cu);
             ImGui.PushStyleColor(ImGuiCol.Button, color);
             ImGui.PushStyleColor(ImGuiCol.ButtonHovered, Brighten(color, 0.13f));
             ImGui.PushStyleColor(ImGuiCol.ButtonActive, Brighten(color, 0.22f));
@@ -1543,7 +1540,7 @@ public sealed class MainWindow : Window
         // The shared Modern app shell uses zero window padding for its full-bleed surface.
         // Popups need their own inset so labels and buttons do not touch the left edge.
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding,
-            new Vector2(14f, 10f) * ImGuiHelpers.GlobalScale);
+            new Vector2(14f, 10f) * UiScale);
         if (ImGui.BeginPopupModal(name, ref open, ImGuiWindowFlags.NoSavedSettings))
             return true;
 
@@ -1561,7 +1558,7 @@ public sealed class MainWindow : Window
     {
         // A constrained initial size keeps every popup on screen at high UI scales.
         // Native ImGui resizing and scrolling remain available while it is open.
-        var scale = ImGuiHelpers.GlobalScale;
+        var scale = UiScale;
         var display = ImGui.GetIO().DisplaySize;
         var maximum = new Vector2(
             MathF.Max(240f, display.X - 32f * scale),

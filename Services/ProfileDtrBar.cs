@@ -14,9 +14,9 @@ namespace SentinelProfiles.Services;
 public sealed class ProfileDtrBar(IDtrBar bar, Func<bool> enabled, Func<bool> loggedIn,
     Func<ProfileBarPresentation> read, Func<IReadOnlyList<PluginProfile>> profiles,
     Func<Guid?> lastAppliedId, Func<bool> isBusy, Func<Guid, bool> apply,
-    Action open, IPluginLog log) : IDisposable
+    Action open, IPluginLog log, Configuration configuration, ObsidianFonts fonts) : IDisposable
 {
-    public Window QuickMenuWindow { get; } = new QuickSwitchWindow(profiles, lastAppliedId, isBusy, apply, open)
+    public Window QuickMenuWindow { get; } = new QuickSwitchWindow(profiles, lastAppliedId, isBusy, apply, open, configuration, fonts)
     {
         ShowCloseButton = false,
         AllowPinning = false,
@@ -87,12 +87,13 @@ public sealed class ProfileDtrBar(IDtrBar bar, Func<bool> enabled, Func<bool> lo
         Func<Guid?> lastAppliedId,
         Func<bool> isBusy,
         Func<Guid, bool> apply,
-        Action open) : Window("Profiles quick switch##SentinelProfiles.DtrMenu",
+        Action open, Configuration configuration, ObsidianFonts fonts) : Window("Profiles quick switch##SentinelProfiles.DtrMenu",
             ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoSavedSettings |
             ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoMove), IDisposable
     {
         private static readonly TimeSpan IdleTimeout = TimeSpan.FromSeconds(7);
         private readonly SentinelModernStyleScope style = new();
+        private ObsidianStyle.Scope theme;
         private DateTime idleDeadlineUtc;
 
         public Vector2 Anchor { get; private set; }
@@ -115,10 +116,13 @@ public sealed class ProfileDtrBar(IDtrBar bar, Func<bool> enabled, Func<bool> lo
         {
             var scale = ImGuiHelpers.GlobalScale;
             style.Push(scale);
+            if (configuration.Theme == Obsidian.Theme)
+                theme = ObsidianStyle.Push(configuration.Design, fonts);
+            var unit = configuration.Theme == Obsidian.Theme ? ObsidianStyle.Scale : scale;
             var display = ImGui.GetIO().DisplaySize;
-            var width = MathF.Min(280f * scale, MathF.Max(1f, display.X - 16f * scale));
+            var width = MathF.Min(280f * unit, MathF.Max(1f, display.X - 16f * scale));
             var height = MathF.Min(MathF.Max(1f, display.Y - 16f * scale),
-                MathF.Max(94f * scale, 66f * scale + profiles().Count * ImGui.GetFrameHeightWithSpacing()));
+                MathF.Max(94f * unit, 66f * unit + profiles().Count * ImGui.GetFrameHeightWithSpacing()));
             Position = new Vector2(
                 Math.Clamp(Anchor.X - width / 2f, 8f * scale,
                     MathF.Max(8f * scale, display.X - width - 8f * scale)),
@@ -129,7 +133,12 @@ public sealed class ProfileDtrBar(IDtrBar bar, Func<bool> enabled, Func<bool> lo
             SizeCondition = ImGuiCond.Always;
         }
 
-        public override void PostDraw() => style.Pop();
+        public override void PostDraw()
+        {
+            theme.Dispose();
+            theme = default;
+            style.Pop();
+        }
 
         public override void Draw()
         {
@@ -145,7 +154,7 @@ public sealed class ProfileDtrBar(IDtrBar bar, Func<bool> enabled, Func<bool> lo
                  ImGui.IsKeyPressed(ImGuiKey.GamepadDpadUp) || ImGui.IsKeyPressed(ImGuiKey.GamepadDpadDown)))
                 idleDeadlineUtc = DateTime.UtcNow + IdleTimeout;
 
-            var scale = ImGuiHelpers.GlobalScale;
+            var scale = configuration.Theme == Obsidian.Theme ? ObsidianStyle.Scale : ImGuiHelpers.GlobalScale;
             var snapshot = profiles().ToArray();
             var listHeight = MathF.Max(1f, ImGui.GetContentRegionAvail().Y -
                 38f * scale - ImGui.GetStyle().ItemSpacing.Y);
@@ -155,7 +164,7 @@ public sealed class ProfileDtrBar(IDtrBar bar, Func<bool> enabled, Func<bool> lo
                     ImGui.TextWrapped("No profiles yet.");
 
                 ImGui.BeginDisabled(isBusy());
-                ImGui.PushStyleColor(ImGuiCol.Header, SentinelModernPalette.NavigationSelected);
+                ImGui.PushStyleColor(ImGuiCol.Header, SentinelThemePalette.NavigationSelected);
                 try
                 {
                     foreach (var profile in snapshot)

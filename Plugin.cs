@@ -39,7 +39,8 @@ public sealed class Plugin : IDalamudPlugin
 
     public Plugin()
     {
-        Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
+        Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration { Theme = SentinelCore.UI.Obsidian.Theme };
+        Configuration.Design ??= new();
         configurationSaves = new ConfigurationSaveQueue(
             () => PluginInterface.SavePluginConfig(Configuration),
             OnConfigurationSaveDeferred,
@@ -77,7 +78,7 @@ public sealed class Plugin : IDalamudPlugin
             () => applicationCoordinator.IsBusy,
             profileId => Profiles.Find(profileId) is { } profile &&
                          ApplyProfile(profile, ApplyOrigin.UserInterface),
-            OpenMainWindow, Log);
+            OpenMainWindow, Log, Configuration, mainWindow.Fonts);
         windows.AddWindow(mainWindow);
         windows.AddWindow(profileBar.QuickMenuWindow);
         hubIpc=new(PluginInterface,Framework,Profiles,discovery,applicationCoordinator,driftDetector,mainWindow.OpenProfile);
