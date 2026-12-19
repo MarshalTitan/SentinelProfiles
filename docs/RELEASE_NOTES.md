@@ -1,3 +1,9 @@
+# Sentinel Profiles 0.2.2.1
+
+The Dalamud installer and the packaged plugin now use the same Obsidian shield icon. This update preserves your settings and existing plugin behavior.
+
+---
+
 # Sentinel Profiles 0.2.2.0
 
 Modern 3 Obsidian is the initial layout on a fresh installation. Change themes under Appearance. Text size, sidebar style and reduced motion are saved for Obsidian. The quick switch menu follows the selected theme. Saved Classic and Modern 2 preferences, profiles, server info settings and application policy are preserved.
