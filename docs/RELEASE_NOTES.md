@@ -1,3 +1,11 @@
+# Sentinel Profiles 0.2.2.2
+
+In the Modern editor, loaded plugins receive an emerald row. Optional disabled and missing plugins keep a neutral row. The Current State column reports Unknown when discovery is unavailable. The separate Profile State controls still determine what happens on Apply.
+
+This release uses SentinelCore 0.6.1.1. Saved profiles, theme preferences, self-protection and manual apply behavior are unchanged.
+
+---
+
 # Sentinel Profiles 0.2.2.1
 
 The Dalamud installer and the packaged plugin now use the same Obsidian shield icon. This update preserves your settings and existing plugin behavior.

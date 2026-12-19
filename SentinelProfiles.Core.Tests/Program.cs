@@ -8,6 +8,7 @@ var tests = new (string Name, Func<Task> Run)[]
     ("State controls fit supported widths and UI/font scales", ProfileLayoutTests.StateControlsFit),
     ("State controls reflow at the measured fit boundary", ProfileLayoutTests.StateControlsReflowAtBoundary),
     ("Plugin Open and Settings actions wrap at supported widths", ProfileLayoutTests.PluginActionsWrap),
+    ("Current state follows discovery and recovers after unload", TestPresence),
     ("Blank profiles are sparse and names are case-insensitively unique", TestBlankAndNames),
     ("Profile collections cover empty, single, multiple, and long-name states", TestProfileCollectionStates),
     ("Capture creates a full snapshot except protected plugins", TestCapture),
@@ -54,6 +55,19 @@ if (failures.Count > 0)
 
 Console.WriteLine($"All {tests.Length} core tests passed.");
 return 0;
+
+static Task TestPresence()
+{
+    var loaded = Plugin("Optional", true);
+    Assert(PluginPresencePolicy.Resolve(true, loaded) == PluginPresence.Loaded, "Expected loaded.");
+    Assert(PluginPresencePolicy.Resolve(false, loaded) == PluginPresence.Unknown, "Stale data showed loaded.");
+    Assert(PluginPresencePolicy.Resolve(true, loaded with { IsLoaded = false }) == PluginPresence.Disabled,
+        "Unloaded plugin should stay installed.");
+    Assert(PluginPresencePolicy.Resolve(true, null) == PluginPresence.Missing, "Uninstalled rule should be missing.");
+    Assert(PluginPresencePolicy.Resolve(false, null) == PluginPresence.Unknown, "Unreadable snapshot implied missing.");
+    Assert(PluginPresencePolicy.Resolve(true, loaded) == PluginPresence.Loaded, "Reload did not restore loaded state.");
+    return Task.CompletedTask;
+}
 
 static Task TestConfigurationSaveRetries()
 {

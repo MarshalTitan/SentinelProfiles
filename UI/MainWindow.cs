@@ -1173,6 +1173,7 @@ public sealed partial class MainWindow : Window
         {
             ImGui.PushID(row.InternalName);
             ImGui.TableNextRow();
+            var presence = PluginPresencePolicy.Resolve(discovery.Available, row.Plugin);
 
             ImGui.TableSetColumnIndex(0);
             if (row.IsProtected)
@@ -1209,17 +1210,19 @@ public sealed partial class MainWindow : Window
                 if (ImGui.IsItemHovered())
                     ImGui.SetTooltip(unsupported);
             }
-            else if (row.Plugin is null)
-                DrawStatusValue("Missing / Not Installed", SentinelModernStatusTone.Warning, Orange, modern);
+            else if (presence == PluginPresence.Missing)
+                DrawStatusValue("Missing / Not Installed", SentinelModernStatusTone.Neutral, Muted, modern);
 
             if (!compact)
                 ImGui.TableSetColumnIndex(2);
             else
                 ImGui.TextDisabled("Current state");
-            if (row.Plugin is null)
-                DrawStatusValue("Missing", SentinelModernStatusTone.Warning, Orange, modern);
-            else if (row.Plugin.IsLoaded)
-                DrawStatusValue("Enabled", SentinelModernStatusTone.Success, Green, modern);
+            if (presence == PluginPresence.Unknown)
+                DrawStatusValue("Unknown", SentinelModernStatusTone.Neutral, Muted, modern);
+            else if (presence == PluginPresence.Missing)
+                DrawStatusValue("Missing", SentinelModernStatusTone.Neutral, Muted, modern);
+            else if (presence == PluginPresence.Loaded)
+                DrawStatusValue("Loaded", SentinelModernStatusTone.Success, Green, modern);
             else
                 DrawStatusValue("Disabled", SentinelModernStatusTone.Neutral, Muted, modern);
 
@@ -1240,6 +1243,20 @@ public sealed partial class MainWindow : Window
                 ImGui.BeginDisabled(coordinator.IsBusy);
                 DrawStateSelector(profile, row);
                 ImGui.EndDisabled();
+            }
+
+            if (modern)
+            {
+                // Retain the selectable table and profile controls. Optional companions never
+                // become hard dependencies just because a saved profile requests Enable.
+                var table = ImGui.GetCurrentContext().CurrentTable;
+                var mouseY = ImGui.GetIO().MousePos.Y;
+                var hovered = ImGui.IsWindowHovered() && table.HoveredColumnBody >= 0 &&
+                    mouseY >= table.RowPosY1 && mouseY < MathF.Max(table.RowPosY2, ImGui.GetItemRectMax().Y);
+                var fill = SentinelStatusCard.PluginBackground(presence == PluginPresence.Loaded,
+                    required: false, hovered, selectedPlugins.Contains(row.InternalName));
+                ImGui.TableSetBgColor(ImGuiTableBgTarget.RowBg0,
+                    ImGui.GetColorU32(SentinelWindowOpacity.Background(fill)));
             }
 
             ImGui.PopID();

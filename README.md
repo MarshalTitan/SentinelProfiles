@@ -16,6 +16,10 @@ Profiles are switches, not continuous enforcement. After applying one, users
 remain free to change plugins manually. Sentinel Profiles remembers the last
 profile applied and reports whether its explicitly managed plugins still match.
 
+In the Modern editor, emerald rows show currently loaded plugins. Grey rows
+can be disabled, missing or awaiting a fresh scan. The Current State column
+explains which applies. Profile State shows what the next Apply will do.
+
 ## Features
 
 - Discovers installed plugins dynamically from Dalamud's public
