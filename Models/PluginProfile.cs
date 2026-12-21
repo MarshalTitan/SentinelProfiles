@@ -7,6 +7,9 @@ public sealed class PluginProfile
 
     public string Name { get; set; } = string.Empty;
 
+    /// <summary>Optional standalone SentinelCore theme JSON. A blank value leaves the appearance alone.</summary>
+    public string? AppearanceJson { get; set; }
+
     /// <summary>
     /// Sparse map keyed by stable Dalamud InternalName. Leave Alone entries are omitted.
     /// </summary>
@@ -39,6 +42,7 @@ public sealed class PluginProfile
     {
         Id = Guid.NewGuid(),
         Name = name,
+        AppearanceJson = AppearanceJson,
         PluginStates = PluginStates.ToDictionary(
             pair => pair.Key,
             pair => pair.Value.Clone(),

@@ -25,6 +25,9 @@ public class ProfileConfigurationData
     /// </summary>
     public int Theme { get; set; }
 
+    /// <summary>Optional login appearances keyed by local character digest, independent of plugin rules.</summary>
+    public Dictionary<string, string> CharacterAppearances { get; set; } = [];
+
     /// <summary>
     /// Custom Sentinel Modern header state. Classic continues to use ImGui's native window controls.
     /// </summary>

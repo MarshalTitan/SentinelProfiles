@@ -116,9 +116,9 @@ public sealed class ProfileDtrBar(IDtrBar bar, Func<bool> enabled, Func<bool> lo
         {
             var scale = ImGuiHelpers.GlobalScale;
             style.Push(scale);
-            if (configuration.Theme == Obsidian.Theme)
+            if (Appearance.Resolve(configuration.Theme) == Obsidian.Theme)
                 theme = ObsidianStyle.Push(configuration.Design, fonts);
-            var unit = configuration.Theme == Obsidian.Theme ? ObsidianStyle.Scale : scale;
+            var unit = ObsidianStyle.Active ? ObsidianStyle.Scale : scale;
             var display = ImGui.GetIO().DisplaySize;
             var width = MathF.Min(280f * unit, MathF.Max(1f, display.X - 16f * scale));
             var height = MathF.Min(MathF.Max(1f, display.Y - 16f * scale),
@@ -154,13 +154,13 @@ public sealed class ProfileDtrBar(IDtrBar bar, Func<bool> enabled, Func<bool> lo
                  ImGui.IsKeyPressed(ImGuiKey.GamepadDpadUp) || ImGui.IsKeyPressed(ImGuiKey.GamepadDpadDown)))
                 idleDeadlineUtc = DateTime.UtcNow + IdleTimeout;
 
-            var scale = configuration.Theme == Obsidian.Theme ? ObsidianStyle.Scale : ImGuiHelpers.GlobalScale;
-            var snapshot = profiles().ToArray();
+            var scale = ObsidianStyle.Active ? ObsidianStyle.Scale : ImGuiHelpers.GlobalScale;
+            var snapshot = profiles();
             var listHeight = MathF.Max(1f, ImGui.GetContentRegionAvail().Y -
                 38f * scale - ImGui.GetStyle().ItemSpacing.Y);
             if (ImGui.BeginChild("##SentinelProfiles.QuickList", new Vector2(0f, listHeight)))
             {
-                if (snapshot.Length == 0)
+                if (snapshot.Count == 0)
                     ImGui.TextWrapped("No profiles yet.");
 
                 ImGui.BeginDisabled(isBusy());

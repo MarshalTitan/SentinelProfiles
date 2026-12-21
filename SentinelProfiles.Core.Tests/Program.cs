@@ -17,6 +17,7 @@ var tests = new (string Name, Func<Task> Run)[]
     ("SQLite lock retries keep the latest profile settings and reject other errors", TestConfigurationSaveRetries),
     ("Configuration data round-trips and normalizes", TestSerialization),
     ("Saved themes survive reload and unknown values recover to Classic", TestSavedThemes),
+    ("Profile and character appearances are opt-in, independent and one-shot", TestAppearanceRestore),
     ("Schema-one configurations migrate explicitly to Classic", TestThemeMigration),
     ("Modern minimized window state and expanded size persist", TestModernWindowStatePersistence),
     ("Apply orders disables before enables and leaves unmanaged plugins alone", TestApplyOrdering),
@@ -247,6 +248,47 @@ static Task TestSerialization()
     Assert(normalized.LastAppliedProfile?.Name == "PvP", "Last-applied ID should round-trip.");
     Assert(normalized.LastAppliedProfile?.GetState("someplugin") == ProfilePluginState.Disable, "InternalName map should normalize to case-insensitive lookup.");
     Assert(restored.Theme == 1, "The selected Sentinel Modern theme should round-trip.");
+    return Task.CompletedTask;
+}
+
+static Task TestAppearanceRestore()
+{
+    var config = JsonSerializer.Deserialize<ProfileConfigurationData>("{\"Version\":3,\"Theme\":1}")!;
+    var looks = new ProfileLooks(config);
+    Assert(looks.Update(0) == null && !looks.LoggedIn, "No appearance at logout.");
+    Assert(looks.Update(12345678) == null && looks.LoggedIn, "Login defaults to leave alone.");
+    looks.SetCharacter("crystal");
+    Assert(looks.Update(12345678) == null, "Saving must not continuously apply the look.");
+    Assert(looks.Update(87654321) == null && looks.Character == null, "Character looks must remain separate.");
+    looks.SetCharacter("imperial");
+    var profile = new PluginProfile { Name = "Travel", AppearanceJson = "custom" };
+    config.Profiles.Add(profile);
+    var copy = profile.Clone("Hunt");
+    Assert(copy.AppearanceJson == "custom", "Duplicating a profile should duplicate its snapshot.");
+    copy.AppearanceJson = "other";
+    Assert(profile.AppearanceJson == "custom", "Editing a duplicate must leave its source intact.");
+    var saved = JsonSerializer.Serialize(config);
+    Assert(!saved.Contains("12345678") && !saved.Contains("87654321"), "Raw character IDs should stay out of storage.");
+    var restored = JsonSerializer.Deserialize<ProfileConfigurationData>(saved)!;
+    looks = new ProfileLooks(restored);
+    Assert(restored.Theme == 1 && restored.Profiles.Single().AppearanceJson == "custom", "Snapshots preserve old settings.");
+    Assert(looks.Update(12345678) == "crystal" && looks.Update(12345678) == null, "Apply once at login.");
+    looks.Request("preview");
+    Assert(looks.Update(12345678) == "preview" && looks.Update(12345678) == null, "Explicit restore runs once.");
+    looks.Begin(profile);
+    profile.AppearanceJson = "edited";
+    Assert(looks.Complete(profile.Id, true) == "custom", "The snapshot belongs to the apply request.");
+    Assert(looks.Complete(profile.Id, true) == null, "Duplicate completion is inert.");
+    looks.Begin(profile);
+    Assert(looks.Complete(profile.Id, false) == null, "Failed profile must leave appearance unchanged.");
+    looks.Begin(profile);
+    Assert(looks.Complete(copy.Id, true) == null, "A different profile cannot inherit this snapshot.");
+    looks.Begin(profile);
+    looks.Request("pending");
+    Assert(looks.Update(87654321) == "imperial" && looks.Complete(profile.Id, true) == null, "Relog cancels pending restores.");
+    looks.SetCharacter(null);
+    Assert(looks.Update(0) == null && looks.Update(87654321) == null, "Forget removes only this binding.");
+    Assert(looks.Update(12345678) == "crystal" && config.Profiles.Count == 1, "Other character and profile rules preserved.");
     return Task.CompletedTask;
 }
 

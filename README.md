@@ -38,9 +38,8 @@ explains which applies. Profile State shows what the next Apply will do.
   and failed results without rolling back successful changes.
 - Detects drift only from explicit Enable/Disable rules. Leave Alone never
   contributes to drift.
-- Uses **Modern 3 Obsidian** on fresh installations. **Appearance** lets you
-  choose a theme and adjust Obsidian text size, motion and sidebar labels.
-  Select **Modern 2** or **Classic** to return to an earlier layout.
+- Uses **Modern 3 Obsidian** on fresh installations. The editor and quick menu
+  follow the shared theme, including Crystal, Imperial and Hub custom presets.
 - Keeps existing theme settings and migrates schema-one users to Classic.
   Theme changes preserve profile rules, the selected and last-applied profiles,
   the server info setting and saved window dimensions.
@@ -48,7 +47,29 @@ explains which applies. Profile State shows what the next Apply will do.
   quick switch menu work without another installed Sentinel plugin.
 - Protects `SentinelProfiles` from being configured for self-unload. The safety
   policy is centralized so more protected InternalNames can be added later.
-- Never edits another plugin's settings.
+- Sends cosmetic changes through SentinelCore when you restore a saved theme.
+
+## Profile and character themes
+
+Choose an appearance, select a profile and open **Appearance → Profile and
+character themes**. In Classic, open **Profile and character themes** in
+the main window. Use **Save current** under the profile to capture a copy of
+the current Profiles theme. Applying that profile successfully restores its
+theme across Sentinel. With Hub active, this replaces the global appearance
+and **clears individual theme overrides**, just like **Apply to All Plugins**.
+A blank profile leaves the current look alone. A duplicate receives
+its own copy. Editing or deleting the original Hub preset does not change it.
+
+Use the separate character row to restore a theme once at login or when
+Profiles loads. Login never changes plugin enablement. A later profile
+application or manual change can replace the look. **Restore** applies only
+the appearance. **Forget** removes the binding without changing the current
+theme. A character without a binding keeps the active theme.
+
+Hub distributes changes when available. Without Hub, the shared interface
+reaches loaded compatible Sentinel plugins. Theme snapshots contain cosmetic
+settings only. Character associations use a local digest and remain outside
+the theme and the Hub profile summary.
 
 ## Responsive configuration UI (0.2.1.3)
 

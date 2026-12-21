@@ -59,6 +59,7 @@ public sealed partial class MainWindow : Window
     private static readonly Vector4 DisableButton = new(0.55f, 0.16f, 0.18f, 1f);
 
     private readonly Configuration configuration;
+    private readonly ProfileLooks looks;
     private readonly IDalamudPluginInterface pluginInterface;
     private readonly IPluginLog log;
     private readonly ProfileService profiles;
@@ -100,6 +101,7 @@ public sealed partial class MainWindow : Window
 
     public MainWindow(
         Configuration configuration,
+        ProfileLooks looks,
         IDalamudPluginInterface pluginInterface,
         IPluginLog log,
         ProfileService profiles,
@@ -113,6 +115,7 @@ public sealed partial class MainWindow : Window
         : base("Sentinel Profiles##SentinelProfiles-Main")
     {
         this.configuration = configuration;
+        this.looks = looks;
         Fonts = new ObsidianFonts(pluginInterface);
         selectObsidianPage = SelectObsidianPage;
         drawObsidianPage = DrawObsidianPage;
@@ -138,7 +141,7 @@ public sealed partial class MainWindow : Window
         drawModernFilterControl = DrawModernFilterControl;
         classicWindowFlags = Flags;
 
-        Size = configuration.Theme == Obsidian.Theme ? new Vector2(1200, 820) : new Vector2(1080, 720);
+        Size = Appearance.Resolve(configuration.Theme) == Obsidian.Theme ? new Vector2(1200, 820) : new Vector2(1080, 720);
         SizeCondition = ImGuiCond.FirstUseEver;
         SizeConstraints = new WindowSizeConstraints
         {
@@ -149,7 +152,7 @@ public sealed partial class MainWindow : Window
     public override void PreDraw()
     {
         modernStyle.Pop();
-        var theme = SentinelThemeState<ModernPage>.NormalizeTheme(configuration.Theme);
+        var theme = SentinelThemeState<ModernPage>.NormalizeTheme(Appearance.Resolve(configuration.Theme));
         obsidian = theme == SentinelThemeKind.Obsidian;
         modernThemeActive = obsidian || theme == SentinelThemeKind.Modern;
 
@@ -625,7 +628,7 @@ public sealed partial class MainWindow : Window
     public void OpenAndExpand()
     {
         IsOpen = true;
-        if (SentinelThemeState<ModernPage>.NormalizeTheme(configuration.Theme) != SentinelThemeKind.Classic
+        if (SentinelThemeState<ModernPage>.NormalizeTheme(Appearance.Resolve(configuration.Theme)) != SentinelThemeKind.Classic
             && configuration.ModernWindowCollapsed)
         {
             ExpandModernWindow();
@@ -748,7 +751,7 @@ public sealed partial class MainWindow : Window
 
     private void DrawThemeSelector()
     {
-        var selectedTheme = (int)SentinelThemeState<ModernPage>.NormalizeTheme(configuration.Theme);
+        var selectedTheme = Appearance.Resolve(configuration.Theme);
         if (ObsidianStyle.SelectTheme(ref selectedTheme))
         {
             configuration.Theme = selectedTheme;
@@ -757,6 +760,7 @@ public sealed partial class MainWindow : Window
 
         if (obsidian)
             DrawObsidianSettings();
+        DrawSavedAppearances();
     }
 
     private void DrawProfilesPane()
@@ -811,7 +815,7 @@ public sealed partial class MainWindow : Window
             var origin = ImGui.GetCursorScreenPos();
             if (isLast && matched)
             {
-                var background = new Vector4(0.08f, 0.24f, 0.16f, 0.9f);
+                var background = modern ? SentinelThemePalette.NavigationSelected : new Vector4(0.08f, 0.24f, 0.16f, 0.9f);
                 ImGui.GetWindowDrawList().AddRectFilled(origin, origin + new Vector2(width, height), ImGui.GetColorU32(background), 5f * scale);
             }
             if (ImGui.Selectable($"##profile-{profile.Id}", selected,
@@ -1437,10 +1441,12 @@ public sealed partial class MainWindow : Window
         if (selected)
         {
             if (ObsidianStyle.Active)
-                color = Obsidian.Color(color == EnableButton ? 0x17634cu : color == DisableButton ? 0x813d3du : 0x43484cu);
+                color = color == LeaveButton ? SentinelThemePalette.SurfaceActive :
+                    Vector4.Lerp(SentinelThemePalette.SurfaceRaised,
+                        color == EnableButton ? SentinelThemePalette.Teal : SentinelThemePalette.Error, .32f);
             ImGui.PushStyleColor(ImGuiCol.Button, color);
-            ImGui.PushStyleColor(ImGuiCol.ButtonHovered, Brighten(color, 0.13f));
-            ImGui.PushStyleColor(ImGuiCol.ButtonActive, Brighten(color, 0.22f));
+            ImGui.PushStyleColor(ImGuiCol.ButtonHovered, ObsidianStyle.Active ? SentinelThemePalette.NavigationSelectedHover : Brighten(color, 0.13f));
+            ImGui.PushStyleColor(ImGuiCol.ButtonActive, ObsidianStyle.Active ? SentinelThemePalette.NavigationSelected : Brighten(color, 0.22f));
         }
 
         var clicked = ImGui.Button(label, new Vector2(width, 0));

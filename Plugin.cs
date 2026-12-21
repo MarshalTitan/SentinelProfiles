@@ -3,6 +3,7 @@ using Dalamud.Interface.Windowing;
 using Dalamud.IoC;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
+using SentinelCore.UI;
 using SentinelProfiles.Core;
 using SentinelProfiles.Models;
 using SentinelProfiles.Services;
@@ -20,6 +21,7 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static IFramework Framework { get; private set; } = null!;
     [PluginService] internal static IDtrBar DtrBar { get; private set; } = null!;
     [PluginService] internal static IPlayerState PlayerState { get; private set; } = null!;
+    [PluginService] internal static IClientState ClientState { get; private set; } = null!;
     [PluginService] internal static IChatGui ChatGui { get; private set; } = null!;
     [PluginService] internal static IPluginLog Log { get; private set; } = null!;
 
@@ -33,6 +35,8 @@ public sealed class Plugin : IDalamudPlugin
     private readonly MainWindow mainWindow;
     private readonly ProfileDtrBar profileBar;
     private readonly ConfigurationSaveQueue configurationSaves;
+    private readonly ProfileLooks looks;
+    private readonly IDisposable appearance;
     private bool pendingSaveWarningShown;
     private readonly HubProfilesIpc? hubIpc;
     private DateTime nextDisplayNameRefreshUtc = DateTime.MinValue;
@@ -41,6 +45,7 @@ public sealed class Plugin : IDalamudPlugin
     {
         Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration { Theme = SentinelCore.UI.Obsidian.Theme };
         Configuration.Design ??= new();
+        looks = new ProfileLooks(Configuration);
         configurationSaves = new ConfigurationSaveQueue(
             () => PluginInterface.SavePluginConfig(Configuration),
             OnConfigurationSaveDeferred,
@@ -52,8 +57,10 @@ public sealed class Plugin : IDalamudPlugin
         applicationEngine = new ProfileApplicationEngine(runtime, safetyPolicy);
         applicationCoordinator = new ApplicationCoordinator(applicationEngine, Profiles, Log);
         driftDetector = new DriftDetector(safetyPolicy);
+        appearance = Appearance.Attach(PluginInterface, "SentinelProfiles");
         mainWindow = new MainWindow(
             Configuration,
+            looks,
             PluginInterface,
             Log,
             Profiles,
@@ -128,6 +135,7 @@ public sealed class Plugin : IDalamudPlugin
         profileBar.Dispose();
         windows.RemoveAllWindows();
         mainWindow.Dispose();
+        appearance.Dispose();
         applicationCoordinator.Dispose();
         runtime.Dispose();
         discovery.Dispose();
@@ -159,6 +167,10 @@ public sealed class Plugin : IDalamudPlugin
 
     private void OnFrameworkUpdate(IFramework _)
     {
+        // Do not mistake a transient player-data gap during zoning for a login.
+        if (!ClientState.IsLoggedIn) looks.Update(0);
+        else if (PlayerState.IsLoaded && PlayerState.ContentId != 0)
+            RestoreAppearance(looks.Update(PlayerState.ContentId));
         configurationSaves.RetryIfDue(DateTime.UtcNow);
         discovery.RefreshIfDue();
         if (DateTime.UtcNow >= nextDisplayNameRefreshUtc)
@@ -174,7 +186,10 @@ public sealed class Plugin : IDalamudPlugin
     private bool ApplyProfile(PluginProfile profile, ApplyOrigin origin)
     {
         if (applicationCoordinator.Start(profile, origin))
+        {
+            looks.Begin(profile);
             return true;
+        }
 
         if (origin == ApplyOrigin.Command)
             ChatGui.PrintError("[Sentinel Profiles] A profile is already being applied.");
@@ -194,6 +209,7 @@ public sealed class Plugin : IDalamudPlugin
 
     private void OnApplyCompleted(ProfileApplyResult result, ApplyOrigin origin)
     {
+        RestoreAppearance(looks.Complete(result.ProfileId, result.Succeeded));
         if (origin != ApplyOrigin.Command)
             return;
 
@@ -214,6 +230,25 @@ public sealed class Plugin : IDalamudPlugin
 
         foreach (var problem in result.Problems)
             ChatGui.PrintError($"[Sentinel Profiles] {problem.DisplayName}: {problem.Reason}");
+    }
+
+    private void RestoreAppearance(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return;
+        try
+        {
+            if (ThemeSpec.TryImport(json, out var spec) && Appearance.RestoreProfile(json))
+            {
+                looks.Feedback = $"Applied {spec.Name}.";
+                return;
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warning("Appearance restore failed ({Error}).", ex.GetType().Name);
+        }
+        looks.Feedback = "Unable to restore this appearance. Check your saved theme and retry.";
+        ChatGui.PrintError("[Sentinel Profiles] " + looks.Feedback);
     }
 
     private void OnCommand(string _, string arguments)
