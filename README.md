@@ -1,5 +1,11 @@
 # Sentinel Profiles
 
+## Install or update
+
+In **Dalamud Settings → Experimental → Custom Plugin Repositories**, add `https://raw.githubusercontent.com/MarshalTitan/Sentinel/main/repo.json` once and save. Open `/xlplugins`, search for **Sentinel Profiles** and choose **Install** or **Update**. The package includes its SentinelCore libraries.
+
+To rebuild an installed version, open the [release tags](https://github.com/MarshalTitan/SentinelProfiles/tags) and check out `v` followed by the four-part version shown in Dalamud. Use the dependency files and [validation workflow](.github/workflows/build.yml) from that tag.
+
 <p align="center">
   <img src="assets/icon.png" alt="Sentinel Profiles crest" width="256" height="256">
 </p>
@@ -204,6 +210,7 @@ Requirements:
 - XIVLauncher/Dalamud API 15 development files
 
 ```powershell
+./.github/scripts/Prepare-NavigationCore.ps1
 dotnet restore SentinelProfiles.csproj --locked-mode
 dotnet run --project SentinelProfiles.Core.Tests/SentinelProfiles.Core.Tests.csproj -c Release
 dotnet build SentinelProfiles.csproj -c Release --no-restore
