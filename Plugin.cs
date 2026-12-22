@@ -11,7 +11,7 @@ using SentinelProfiles.UI;
 
 namespace SentinelProfiles;
 
-public sealed class Plugin : IDalamudPlugin
+public sealed partial class Plugin : IDalamudPlugin
 {
     private const string CommandName = "/sprofiles";
 
@@ -89,6 +89,15 @@ public sealed class Plugin : IDalamudPlugin
         windows.AddWindow(mainWindow);
         windows.AddWindow(profileBar.QuickMenuWindow);
         hubIpc=new(PluginInterface,Framework,Profiles,discovery,applicationCoordinator,driftDetector,mainWindow.OpenProfile);
+        planning = new PlanningPort(PluginInterface, "SentinelProfiles", () => [],
+            snapshot: () => UiSnapshot.Capture(Configuration),
+            restore: (json, apply) =>
+            {
+                if (!Framework.IsInFrameworkUpdateThread || applicationCoordinator.IsBusy ||
+                    !UiSnapshot.Restore(Configuration, json, apply)) return false;
+                if (apply) SaveConfiguration();
+                return true;
+            });
         applicationCoordinator.Completed += OnApplyCompleted;
 
         CommandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
@@ -113,6 +122,7 @@ public sealed class Plugin : IDalamudPlugin
     public void Dispose()
     {
         Framework.Update -= OnFrameworkUpdate;
+        planning.Dispose();
         // Give a pending lock one final chance to persist before unloading.
         if (configurationSaves.Pending)
         {
@@ -178,6 +188,7 @@ public sealed class Plugin : IDalamudPlugin
             nextDisplayNameRefreshUtc = DateTime.UtcNow.AddSeconds(2);
             Profiles.RefreshLastKnownDisplayNames(discovery.Snapshot);
         }
+        mainWindow.TickReview();
         applicationCoordinator.Update();
         hubIpc?.Tick();
         profileBar.Update();
@@ -185,8 +196,25 @@ public sealed class Plugin : IDalamudPlugin
 
     private bool ApplyProfile(PluginProfile profile, ApplyOrigin origin)
     {
+        if (!applicationCoordinator.IsBusy && origin is ApplyOrigin.UserInterface or ApplyOrigin.Command)
+        {
+            var live = discovery.RefreshNow();
+            if (origin == ApplyOrigin.UserInterface || !discovery.Available ||
+                profile.HubLayout != null || profile.HudLayout != null || profile.AppearanceJson != null ||
+                Review.HasManualChanges(profile, Configuration.LastVerified, live))
+            {
+                mainWindow.Preview(profile);
+                if (origin == ApplyOrigin.Command)
+                    ChatGui.Print("[Sentinel Profiles] Review changes in the profile editor to continue.");
+                return true;
+            }
+        }
         if (applicationCoordinator.Start(profile, origin))
         {
+            applying = profile.Clone(profile.Name);
+            applying.Id = profile.Id;
+            owner = CurrentOwner;
+            mainWindow.StartReviewRun();
             looks.Begin(profile);
             return true;
         }
@@ -209,7 +237,7 @@ public sealed class Plugin : IDalamudPlugin
 
     private void OnApplyCompleted(ProfileApplyResult result, ApplyOrigin origin)
     {
-        RestoreAppearance(looks.Complete(result.ProfileId, result.Succeeded));
+        FinishReviewRun(result, origin);
         if (origin != ApplyOrigin.Command)
             return;
 

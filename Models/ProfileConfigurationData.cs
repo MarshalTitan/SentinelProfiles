@@ -9,6 +9,10 @@ public class ProfileConfigurationData
 
     public List<PluginProfile> Profiles { get; set; } = [];
 
+    public List<SentinelProfiles.Core.ChangeLog> ActivityLog {get;set;} = [];
+    public List<PluginProfile> Snapshots {get;set;} = [];
+    public Dictionary<string,bool> LastVerified {get;set;} = new(StringComparer.OrdinalIgnoreCase);
+
     public Guid? SelectedProfileId { get; set; }
 
     public Guid? LastAppliedProfileId { get; set; }

@@ -186,6 +186,10 @@ public sealed class ProfileService
         var didChange = false;
         var sourceVersion = configuration.Version;
         configuration.Profiles ??= [];
+        configuration.LastVerified ??= [];
+        configuration.ActivityLog=(configuration.ActivityLog??[]).Where(x=>x!=null).Take(100).ToList();
+        configuration.Snapshots=(configuration.Snapshots??[]).Where(x=>x?.PluginStates!=null &&
+            !string.IsNullOrWhiteSpace(x.Name) && x.PluginStates.Values.All(v=>v!=null&&Enum.IsDefined(v.State))).Take(20).ToList();
 
         if (sourceVersion < 2)
         {

@@ -485,6 +485,7 @@ public sealed partial class MainWindow : Window
                         ImGui.TextWrapped(
                             "Use New Profile under Profile actions in the sidebar. Editing a profile never changes live plugins; changes happen only when you apply it.");
                         DrawApplyFeedback(true);
+                        DrawSnapshots();
                     }
                 }
                 finally
@@ -957,9 +958,11 @@ public sealed partial class MainWindow : Window
             ImGui.TextColored(Gold, "PROFILE EDITOR");
             ImGui.Spacing();
             ImGui.TextWrapped("Create a profile to begin. Blank Profile is recommended: every plugin starts as literal Leave Alone and nothing changes until you click Apply.");
+            DrawSnapshots();
             return;
         }
 
+        if (DrawReview(profile)) return;
         if (!modern)
         {
             ImGui.PushTextWrapPos(0f);

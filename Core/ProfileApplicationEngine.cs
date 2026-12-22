@@ -122,6 +122,7 @@ public sealed class ProfileApplicationEngine
         var enabled = 0;
         var disabled = 0;
         var verifiedAlreadyCorrect = 0;
+        var changedFrom = new Dictionary<string,bool>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var internalName in alreadyCorrect)
         {
@@ -144,6 +145,8 @@ public sealed class ProfileApplicationEngine
                 && final.TryGetValue(transition.InternalName, out var plugin)
                 && plugin.IsLoaded == transition.TargetEnabled)
             {
+                if(outcome.AlreadyMatched){verifiedAlreadyCorrect++;continue;}
+                changedFrom[transition.InternalName]=!transition.TargetEnabled;
                 if (transition.TargetEnabled)
                     enabled++;
                 else
@@ -171,7 +174,7 @@ public sealed class ProfileApplicationEngine
             leftAlone,
             problems.Values.OrderBy(problem => problem.DisplayName, StringComparer.OrdinalIgnoreCase).ToArray(),
             startedAt,
-            DateTime.UtcNow);
+            DateTime.UtcNow) { ChangedFrom=changedFrom };
     }
 
     private static Dictionary<string, InstalledPluginInfo> Index(IReadOnlyList<InstalledPluginInfo> plugins)

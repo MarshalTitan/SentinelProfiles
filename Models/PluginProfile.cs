@@ -8,6 +8,8 @@ public sealed class PluginProfile
     public string Name { get; set; } = string.Empty;
 
     /// <summary>Optional standalone SentinelCore theme JSON. A blank value leaves the appearance alone.</summary>
+    public string? HubLayout { get; set; }
+    public string? HudLayout { get; set; }
     public string? AppearanceJson { get; set; }
 
     /// <summary>
@@ -43,6 +45,8 @@ public sealed class PluginProfile
         Id = Guid.NewGuid(),
         Name = name,
         AppearanceJson = AppearanceJson,
+        HubLayout = HubLayout,
+        HudLayout = HudLayout,
         PluginStates = PluginStates.ToDictionary(
             pair => pair.Key,
             pair => pair.Value.Clone(),

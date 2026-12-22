@@ -247,3 +247,10 @@ The initial implementation was created with substantial AI assistance. The
 core logic and release package are automatically tested, but live in-game
 validation is still required for the current Dalamud build and each user's
 installed-plugin set.
+
+
+### Profile reviews
+
+Open **Compare, layouts and history** in the profile editor to compare rules, review the latest undo, link layouts or save a private snapshot. A snapshot restores as a new profile. Use **New Profile** and **Capture Current Setup** to capture installed plugin states. Use Appearance for saved theme preferences. Hub and Sentinel HUD must be available when their associated layouts are captured and restored. Hub includes the dashboard and Quick Launch. Layout and theme changes are one-time actions after a successful apply. Undo only covers verified plugin switches.
+
+Applying from the UI opens a confirmation preview. Commands request review when they conflict with subsequent plugin changes or include layout or theme associations. An unavailable or changed plugin list invalidates a preview. The last 100 applications and 20 local snapshots are retained. Rewind reports stay local. Hub preference exports contain only numeric and toggle preferences.

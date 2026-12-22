@@ -66,8 +66,10 @@ public sealed class NativeCommandPluginRuntime : IPluginRuntime, IDisposable
         {
             var current = discovery.RefreshNow()
                 .FirstOrDefault(plugin => plugin.InternalName.Equals(internalName, StringComparison.OrdinalIgnoreCase));
-            if (current is null)
-                return new DispatchResult(false, "Plugin is no longer installed.");
+            if (!discovery.Available || current is null)
+                return new DispatchResult(false, "Plugin state could not be confirmed.");
+            if (current.GetUnsupportedReason() is {} issue)
+                return new DispatchResult(false, issue);
 
             if (current.IsLoaded == enabled)
                 return new DispatchResult(true, null, true);
@@ -96,7 +98,7 @@ public sealed class NativeCommandPluginRuntime : IPluginRuntime, IDisposable
         }
 
         if (dispatch.AlreadyCorrect)
-            return PluginSwitchResult.Succeeded();
+            return PluginSwitchResult.Succeeded() with { AlreadyMatched=true };
 
         log.Information(
             "Requested {Action} for plugin {InternalName} through Dalamud's temporary plugin command.",

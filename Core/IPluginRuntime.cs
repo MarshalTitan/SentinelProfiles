@@ -14,6 +14,7 @@ public interface IPluginRuntime
 
 public sealed record PluginSwitchResult(bool Success, string Reason)
 {
+    public bool AlreadyMatched { get; init; }
     public static PluginSwitchResult Succeeded() => new(true, string.Empty);
 
     public static PluginSwitchResult Failed(string reason) => new(false, reason);

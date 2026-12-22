@@ -20,6 +20,8 @@ var tests = new (string Name, Func<Task> Run)[]
     ("Profile and character appearances are opt-in, independent and one-shot", TestAppearanceRestore),
     ("Schema-one configurations migrate explicitly to Classic", TestThemeMigration),
     ("Modern minimized window state and expanded size persist", TestModernWindowStatePersistence),
+    ("Preview, manual drift, attachment and history retention", TestReview),
+    ("Validated settings backup excludes rule and appearance data", TestReviewBackup),
     ("Apply orders disables before enables and leaves unmanaged plugins alone", TestApplyOrdering),
     ("Apply preserves missing entries and continues after failures", TestPartialFailure),
     ("Reapply verifies an already-correct profile", TestReapply),
@@ -369,6 +371,51 @@ static Task TestModernWindowStatePersistence()
     return Task.CompletedTask;
 }
 
+static Task TestReview()
+{
+    var left = new PluginProfile { Name = "Hunt", AppearanceJson = "A", HubLayout="B", HudLayout="C" };
+    left.SetState("Switch", "Switch", ProfilePluginState.Enable);
+    left.SetState("Missing", "Missing", ProfilePluginState.Disable);
+    var right = left.Clone("Maps");
+    Assert(Review.Same(left,right), "Snapshot lost an association or rule.");
+    right.SetState("Switch","Switch", ProfilePluginState.Disable);
+    var current = new[] {Plugin("Switch", false), Plugin("Other", true)};
+    var diff = Review.Compare(left,right,current,new PluginSafetyPolicy());
+    Assert(!Review.Same(left,right) && diff.Length == 2 && diff[0].Live == null &&
+        diff[1].Live == false && diff[1].Note == "Will change" && diff[1].Right == ProfilePluginState.Disable,
+        "Side-by-side comparison hid a missing or changed plugin.");
+    var prior = new Dictionary<string,bool> {["Switch"]=true,["Other"]=false};
+    Assert(Review.HasManualChanges(left,prior,current) && !Review.HasManualChanges(right,prior,current),
+        "Only conflicting manual changes need a prompt.");
+    var c = new ProfileConfigurationData { Profiles=[left], LastVerified=prior };
+    for (var i=0;i<110;i++)
+    {
+        c.ActivityLog.Add(new(DateTime.UtcNow,"Hunt",1,0,0,0,"",[]));
+        c.Snapshots.Add(left.Clone("Snapshot "+i));
+    }
+    var restored=JsonSerializer.Deserialize<ProfileConfigurationData>(JsonSerializer.Serialize(c))!;
+    var service=new ProfileService(restored,new PluginSafetyPolicy(),()=>{});
+    Assert(restored.ActivityLog.Count==100 && restored.Snapshots.Count==20 &&
+        Review.Same(left,service.Duplicate(restored.Snapshots[0])) &&
+        restored.LastVerified["Switch"],"History and snapshot reload failed.");
+    return Task.CompletedTask;
+}
+
+static Task TestReviewBackup()
+{
+    var data = new ProfileConfigurationData { WindowOpacity=.8f, ShowInternalNames=false, Profiles=[new(){Name="Private"}] };
+    var json = UiSnapshot.Capture(data);
+    var target = new ProfileConfigurationData();
+    Assert(!json.Contains("Private") && UiSnapshot.Restore(target,json,false) && target.WindowOpacity==1f,
+        "Backup leaked a name or changed settings during preview.");
+    Assert(!UiSnapshot.Restore(target,json.Replace("0.8","1.2"),true) &&
+        !UiSnapshot.Restore(target,json.Replace("{","{\"extra\":true,"),true) &&
+        !UiSnapshot.Restore(target,"{}",true),"Invalid preferences accepted.");
+    Assert(UiSnapshot.Restore(target,json,true) && target.WindowOpacity==.8f && !target.ShowInternalNames,
+        "Valid preferences did not restore.");
+    return Task.CompletedTask;
+}
+
 static async Task TestApplyOrdering()
 {
     var runtime = new FakeRuntime(
@@ -386,6 +433,12 @@ static async Task TestApplyOrdering()
     Assert(result.Disabled == 1 && result.Enabled == 1, "Both transitions should be counted.");
     Assert(result.LeftAlone == 1, "Unmanaged plugin should be left alone.");
     Assert(result.Succeeded, "Apply should succeed.");
+    var inverse = Review.Inverse(result);
+    Assert(inverse?.GetState("NeedsEnable")==ProfilePluginState.Disable &&
+        inverse.GetState("NeedsDisable")==ProfilePluginState.Enable, "Undo lost previous states.");
+    var undo=Review.Eligible(inverse,[Plugin("NeedsEnable",true), Plugin("NeedsDisable",true)]);
+    Assert(undo?.PluginStates.Count==1 && undo.GetState("NeedsDisable")==ProfilePluginState.LeaveAlone,
+        "Undo would overwrite a later change.");
 }
 
 static async Task TestPartialFailure()
@@ -400,6 +453,7 @@ static async Task TestPartialFailure()
     var result = await new ProfileApplicationEngine(runtime, new PluginSafetyPolicy())
         .ApplyAsync(profile, null, CancellationToken.None);
 
+    Assert(Review.Inverse(result)?.PluginStates.Keys.Single()=="Working", "Failed or missing plugin in undo.");
     Assert(runtime.Calls.Contains("Working:False"), "Failure must not stop unrelated transitions.");
     Assert(result.Disabled == 1, "Working transition should still succeed.");
     Assert(result.Problems.Any(problem => problem.InternalName == "Broken" && problem.Kind == ApplyProblemKind.SwitchFailed), "Failure should be reported.");

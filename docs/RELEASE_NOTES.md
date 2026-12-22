@@ -1,3 +1,13 @@
+# Sentinel Profiles 0.2.3.0
+
+Compare managed plugin rules with a second profile and the live client. Review UI changes before applying them. Commands prompt for confirmation when a plugin has changed since verification or a saved theme or layout would be restored. Review undo reverses only the last verified switches in this session, skipping unsupported and manually reversed changes.
+
+Save up to 20 local snapshots and inspect the last 100 applications, including problems. Capture Hub dashboard and Quick Launch settings or a HUD layout in the editor. These optional associations apply once after successful verification. Finish layout editing first and keep HUD locked for restoration. Missing integrations leave existing layouts alone.
+
+Adds local issue reporting through Rewind and a validated preferences backup with SentinelCore 0.9.0.0. Settings backups exclude plugin rules, history and character information.
+
+---
+
 # Sentinel Profiles 0.2.2.2
 
 In the Modern editor, loaded plugins receive an emerald row. Optional disabled and missing plugins keep a neutral row. The Current State column reports Unknown when discovery is unavailable. The separate Profile State controls still determine what happens on Apply.

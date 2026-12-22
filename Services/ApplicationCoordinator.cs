@@ -8,6 +8,8 @@ public enum ApplyOrigin
 {
     UserInterface,
     Command,
+    Reviewed,
+    Undo,
 }
 
 public sealed class ApplicationCoordinator : IDisposable
@@ -106,7 +108,7 @@ public sealed class ApplicationCoordinator : IDisposable
         {
             var result = completedTask.GetAwaiter().GetResult();
             LastResult = result;
-            profiles.MarkApplied(result.ProfileId);
+            if(origin!=ApplyOrigin.Undo)profiles.MarkApplied(result.ProfileId);
             LogResult(result);
             Completed?.Invoke(result, origin);
         }

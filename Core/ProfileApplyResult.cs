@@ -22,6 +22,7 @@ public sealed record ProfileApplyResult(
     DateTime StartedAtUtc,
     DateTime CompletedAtUtc)
 {
+    public Dictionary<string,bool> ChangedFrom { get; init; } = new(StringComparer.OrdinalIgnoreCase);
     public int Missing => Problems.Count(problem => problem.Kind == ApplyProblemKind.Missing);
 
     public int Unsupported => Problems.Count(problem => problem.Kind is ApplyProblemKind.Unsupported or ApplyProblemKind.Protected);
