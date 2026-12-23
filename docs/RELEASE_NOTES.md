@@ -1,3 +1,7 @@
+# Sentinel Profiles 0.2.3.1
+
+Choose **Prism / Liquid Crystal** in the window theme picker or apply it across plugins from Sentinel Hub. The blue-violet glass, bright text and cyan controls match the default Sentinel Prism finish. Your current appearance stays selected until you change it.
+
 # Sentinel Profiles 0.2.3.0
 
 Compare managed plugin rules with a second profile and the live client. Review UI changes before applying them. Commands prompt for confirmation when a plugin has changed since verification or a saved theme or layout would be restored. Review undo reverses only the last verified switches in this session, skipping unsupported and manually reversed changes.
