@@ -60,7 +60,8 @@ public static class Review
     public static bool Same(PluginProfile? a,PluginProfile? b)
         =>a!=null && b!=null && a.PluginStates.Count==b.PluginStates.Count &&
             a.PluginStates.All(row=>b.GetState(row.Key)==row.Value.State) &&
-            a.AppearanceJson==b.AppearanceJson && a.HubLayout==b.HubLayout && a.HudLayout==b.HudLayout;
+            a.TrackerAppearance==b.TrackerAppearance && a.PinsAppearance==b.PinsAppearance &&
+            a.PrismAppearance==b.PrismAppearance && a.AppearanceJson==b.AppearanceJson && a.HubLayout==b.HubLayout && a.HudLayout==b.HudLayout;
 }
 
 public sealed record UiSnapshot(bool Bar,bool Internal,int Filter,float Opacity)

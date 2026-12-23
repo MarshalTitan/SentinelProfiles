@@ -1,3 +1,9 @@
+# Sentinel Profiles 0.2.4.0
+
+In **Compare, layouts and history → Associated layouts**, capture Prism settings, the compact achievement tracker or the separate Pinned Goals window. These optional choices stay with each profile and its snapshots. You can also link them from **Hub → Appearance → Profiles and backups**.
+
+Review the settings before applying. They are restored once, after the profile succeeds on the same logged-in character. HUD layout restoration precedes the optional tracker settings. A missing provider is skipped. A profile never grants native UI write approval or permission to share achievement data. Existing profiles keep their behavior unless you explicitly attach settings.
+
 # Sentinel Profiles 0.2.3.1
 
 Choose **Prism / Liquid Crystal** in the window theme picker or apply it across plugins from Sentinel Hub. The blue-violet glass, bright text and cyan controls match the default Sentinel Prism finish. Your current appearance stays selected until you change it.

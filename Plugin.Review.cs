@@ -33,6 +33,8 @@ public sealed partial class Plugin
         }
         RestoreAssociated("SentinelHub", "Dashboard and Quick Launch", applied.HubLayout);
         RestoreAssociated("SentinelHUD", "HUD", applied.HudLayout);
+        // Apply the explicit tracker choice after restoring the broader HUD layout.
+        details.AddRange(AppearanceParts.Restore(applied,successful && owner!=0,ExchangeLook));
 
         foreach (var (id, entry) in applied.PluginStates)
             if (!result.Problems.Any(p => string.Equals(id, p.InternalName, StringComparison.OrdinalIgnoreCase)))

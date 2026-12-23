@@ -20,6 +20,7 @@ var tests = new (string Name, Func<Task> Run)[]
     ("Profile and character appearances are opt-in, independent and one-shot", TestAppearanceRestore),
     ("Schema-one configurations migrate explicitly to Classic", TestThemeMigration),
     ("Modern minimized window state and expanded size persist", TestModernWindowStatePersistence),
+    ("Reviewed per-profile tracker and native settings", TestLinkedSettings),
     ("Preview, manual drift, attachment and history retention", TestReview),
     ("Validated settings backup excludes rule and appearance data", TestReviewBackup),
     ("Apply orders disables before enables and leaves unmanaged plugins alone", TestApplyOrdering),
@@ -368,6 +369,43 @@ static Task TestModernWindowStatePersistence()
         "The expanded Modern window dimensions should round-trip.");
     Assert(restored.SelectedProfileId == profileId && restored.LastAppliedProfileId == profileId,
         "Window-state migration must preserve profile selection and last-applied state.");
+    return Task.CompletedTask;
+}
+
+static Task TestLinkedSettings()
+{
+    var p=new PluginProfile{Name="Focus"};
+    const string tracker="""{"Enabled":true,"X":0.4,"Y":0.6,"Locked":false,"Maximum":8}""";
+    const string prism="""{"Groups":["equipment"],"Finish":{"Theme":"Liquid Crystal","Speed":125},"Mode":1}""";
+    const string pins="""{"Enabled":false}""";
+    var calls=new List<string>();
+    string? Request(string channel,string op)
+    {
+        calls.Add(channel+" "+op);
+        return channel switch
+        {
+            "SentinelPrism.Control.v1"=>op=="capture"?prism:"""{"Options":{}}""",
+            "SentinelHUD.GoalTracker.v1"=>tracker,
+            "SentinelGoals.Pins.v1"=>pins,
+            _=>null
+        };
+    }
+    foreach(var (id,_,_) in AppearanceParts.Targets)
+        Assert(AppearanceParts.Edit(p,id,false,Request),"Capture "+id);
+    var saved=JsonSerializer.Deserialize<PluginProfile>(JsonSerializer.Serialize(p.Clone("Copy")))!;
+    Assert(Review.Same(p,saved) && saved.TrackerAppearance==tracker && saved.PrismAppearance==prism && saved.PinsAppearance==pins,
+        "Settings lost on snapshot or reload");
+    calls.Clear();
+    Assert(AppearanceParts.Restore(p,false,Request).Count()==3 && calls.Count==0,"Failed run must not dispatch");
+    Assert(AppearanceParts.Restore(p,true,Request).All(x=>x.EndsWith("applied.")) && calls.Count==3 &&
+        calls.Contains("SentinelPrism.Control.v1 restore:"+prism) && calls.Contains("SentinelGoals.Pins.v1 set:"+pins),
+        "Restore channels or ordering");
+    Assert(!AppearanceParts.Edit(p,"pins",false,(_,_)=>"""{"Enabled":true,"ShareHud":true}""") &&
+        !AppearanceParts.Edit(p,"prism",false,(_,_)=>"""{"Groups":[],"Finish":{"Theme":"Ember"},"Enabled":true}""") &&
+        !AppearanceParts.Edit(p,"tracker",false,(_,_)=>throw new Exception()) && Review.Same(p,saved),"Bad provider mutated a profile");
+    Assert(AppearanceParts.Edit(p,"pins",true,Request) && !Review.Same(p,saved),"Detaching invalidates a pending review");
+    Assert(!AppearanceData.Valid("tracker","""{"Enabled":true,"X":-1,"Y":0}""") &&
+        !AppearanceData.Valid("pins","""{"Enabled":true,"Enabled":false}"""),"Invalid setting accepted");
     return Task.CompletedTask;
 }
 

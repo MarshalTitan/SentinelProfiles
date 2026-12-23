@@ -88,7 +88,7 @@ public sealed partial class Plugin : IDalamudPlugin
             OpenMainWindow, Log, Configuration, mainWindow.Fonts);
         windows.AddWindow(mainWindow);
         windows.AddWindow(profileBar.QuickMenuWindow);
-        hubIpc=new(PluginInterface,Framework,Profiles,discovery,applicationCoordinator,driftDetector,mainWindow.OpenProfile);
+        hubIpc=new(PluginInterface,Framework,Profiles,discovery,applicationCoordinator,driftDetector,mainWindow.OpenProfile,AppearanceRequest);
         planning = new PlanningPort(PluginInterface, "SentinelProfiles", () => [],
             snapshot: () => UiSnapshot.Capture(Configuration),
             restore: (json, apply) =>
@@ -200,7 +200,7 @@ public sealed partial class Plugin : IDalamudPlugin
         {
             var live = discovery.RefreshNow();
             if (origin == ApplyOrigin.UserInterface || !discovery.Available ||
-                profile.HubLayout != null || profile.HudLayout != null || profile.AppearanceJson != null ||
+                AppearanceParts.Any(profile) || profile.HubLayout != null || profile.HudLayout != null || profile.AppearanceJson != null ||
                 Review.HasManualChanges(profile, Configuration.LastVerified, live))
             {
                 mainWindow.Preview(profile);

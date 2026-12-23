@@ -15,6 +15,7 @@ public sealed class HubProfilesIpc : IDisposable
     private readonly ICallGateProvider<string> snapshot;
     private readonly ICallGateProvider<long,object?> changed;
     private readonly ICallGateProvider<string,bool> openProfile;
+    private readonly ICallGateProvider<string,string> appearance;
     private readonly ICallGateProvider<int> health;
     private volatile bool dirty=true;
     private bool disposed;
@@ -22,7 +23,7 @@ public sealed class HubProfilesIpc : IDisposable
     private long inventoryRevision=-1,revision;
     private string content="",semantic="";
     public HubProfilesIpc(IDalamudPluginInterface pi,IFramework framework,ProfileService profiles,
-        InstalledPluginDiscoveryService discovery,ApplicationCoordinator application,DriftDetector drift,Action<Guid> open)
+        InstalledPluginDiscoveryService discovery,ApplicationCoordinator application,DriftDetector drift,Action<Guid> open,Func<string,string> profileAppearance)
     {
         this.framework=framework;this.profiles=profiles;this.discovery=discovery;
         this.application=application;this.drift=drift;this.open=open;
@@ -30,6 +31,8 @@ public sealed class HubProfilesIpc : IDisposable
         changed=pi.GetIpcProvider<long,object?>("SentinelProfiles.Hub.v1.Changed");
         openProfile=pi.GetIpcProvider<string,bool>("SentinelProfiles.Hub.v1.Open");
         health=pi.GetIpcProvider<int>("Sentinel.SentinelProfiles.Health.v1");
+        appearance=pi.GetIpcProvider<string,string>("SentinelProfiles.Appearance.v1");
+        appearance.RegisterFunc(command=>disposed ? "" : profileAppearance(command));
         snapshot.RegisterFunc(()=>{
             if(disposed||!framework.IsInFrameworkUpdateThread)return "";
             Tick();return content;
@@ -60,6 +63,7 @@ public sealed class HubProfilesIpc : IDisposable
         disposed=true;
         try{snapshot.UnregisterFunc();}catch{}
         try{openProfile.UnregisterFunc();}catch{}
+        try{appearance.UnregisterFunc();}catch{}
         try{health.UnregisterFunc();}catch{}
     }
 }

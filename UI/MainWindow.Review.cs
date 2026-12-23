@@ -116,6 +116,27 @@ public sealed partial class MainWindow
             ImGui.TextWrapped("Capture the current layout here. A successful reviewed apply restores each saved layout once. Leave an entry empty to preserve manual choices.");
             Association(profile, true);
             Association(profile, false);
+            ImGui.TextWrapped("Optional appearance settings. Capture saves the active choices, without permission to activate Prism or share goal data.");
+            foreach(var (id,label,_) in AppearanceParts.Targets)
+            {
+                var attached=AppearanceParts.Get(profile,id)!=null;
+                if(ImGui.Button((attached?"Replace ":"Capture ")+label))
+                {
+                    var owner=Plugin.CurrentOwner;
+                    requestedCapture=()=>{
+                        if(owner==0 || owner!=Plugin.CurrentOwner || profiles.SelectedProfile!=profile || coordinator.IsBusy ||
+                            !AppearanceParts.Edit(profile,id,false,Plugin.ExchangeLook))
+                        {reviewNotice=label+" unavailable. Log in and check the provider.";return;}
+                        reviewNotice=label+" captured.";
+                        saveConfiguration();
+                    };
+                }
+                if(attached && ImGui.SmallButton("Detach "+label))
+                {
+                    AppearanceParts.Edit(profile,id,true,Plugin.ExchangeLook);
+                    saveConfiguration();
+                }
+            }
             ImGui.TextWrapped("Theme associations are managed in Appearance.");
         }
         if (ImGui.CollapsingHeader("Snapshots"))
@@ -197,7 +218,8 @@ public sealed partial class MainWindow
         static string Attachments(PluginProfile p) => string.Join(" · ",
             p.HubLayout == null ? "Hub unchanged" : "Dashboard and Quick Launch",
             p.HudLayout == null ? "HUD unchanged" : "HUD layout",
-            p.AppearanceJson == null ? "Theme unchanged" : "Theme preset");
+            p.AppearanceJson == null ? "Theme unchanged" : "Theme preset") +
+            string.Concat(AppearanceParts.Targets.Where(t=>AppearanceParts.Get(p,t.Id)!=null).Select(t=>" · "+t.Label));
         static string State(ProfilePluginState s) => s == ProfilePluginState.LeaveAlone ? "Leave alone" : s.ToString();
         ImGui.TextWrapped($"A · {Attachments(a)}");
         if (b != null) ImGui.TextWrapped($"B · {Attachments(b)}");
