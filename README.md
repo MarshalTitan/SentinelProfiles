@@ -1,10 +1,16 @@
-# Sentinel Profiles 0.2.4.0
+# Sentinel Profiles
+
+## Shared HUD appearance
+
+Open **Compare, layouts and history → Associated layouts** and choose **Capture HUD elements and rendering**. The same action is available from **Hub → Appearance → Profiles and backups**. It records the character’s shared Prism and HUD styling, theme inheritance and rendering choices. Capturing settings leaves live appearance unchanged. A saved profile or snapshot retains its copy until you replace or detach it.
+
+A successful review applies these settings once on the same logged-in character, after any saved HUD layout and Prism settings. The shared store is available even with Hub, HUD and Prism closed or unloaded. The active renderers use the restored preferences when available. Missing or invalid settings are skipped. Profiles cannot grant native write consent through a HUD appearance attachment. Visibility, layout, presets and tracker preferences remain separate.
+
+## Other appearance settings
 
 In **Compare, layouts and history → Associated layouts**, capture Prism settings, the compact achievement tracker or the separate Pinned Goals window. These optional choices stay with each profile and its snapshots. You can also link them from **Hub → Appearance → Profiles and backups**.
 
 Review the settings before applying. They are restored once, after the profile succeeds on the same logged-in character. HUD layout restoration precedes the optional tracker settings. A missing provider is skipped. A profile never grants native UI write approval or permission to share achievement data. Existing profiles keep their behavior unless you explicitly attach settings.
-
-# Sentinel Profiles
 
 ## Install or update
 

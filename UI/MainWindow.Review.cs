@@ -117,6 +117,7 @@ public sealed partial class MainWindow
             Association(profile, true);
             Association(profile, false);
             ImGui.TextWrapped("Optional appearance settings. Capture saves the active choices, without permission to activate Prism or share goal data.");
+            ImGui.TextWrapped("HUD elements include appearance and renderer choices. Visibility, placement and native write permissions stay unchanged.");
             foreach(var (id,label,_) in AppearanceParts.Targets)
             {
                 var attached=AppearanceParts.Get(profile,id)!=null;
@@ -125,7 +126,7 @@ public sealed partial class MainWindow
                     var owner=Plugin.CurrentOwner;
                     requestedCapture=()=>{
                         if(owner==0 || owner!=Plugin.CurrentOwner || profiles.SelectedProfile!=profile || coordinator.IsBusy ||
-                            !AppearanceParts.Edit(profile,id,false,Plugin.ExchangeLook))
+                            !Plugin.EditLook(profile,id,false))
                         {reviewNotice=label+" unavailable. Log in and check the provider.";return;}
                         reviewNotice=label+" captured.";
                         saveConfiguration();
@@ -133,7 +134,7 @@ public sealed partial class MainWindow
                 }
                 if(attached && ImGui.SmallButton("Detach "+label))
                 {
-                    AppearanceParts.Edit(profile,id,true,Plugin.ExchangeLook);
+                    Plugin.EditLook(profile,id,true);
                     saveConfiguration();
                 }
             }
@@ -200,7 +201,7 @@ public sealed partial class MainWindow
         else if (Review.HasManualChanges(expected, configuration.LastVerified, discovery.Snapshot))
             ImGui.TextWrapped("Some plugins changed since the last verified application. Confirming will override the manual changes shown below.");
         DrawComparison(expected, null);
-        ImGui.TextWrapped("Only the listed managed plugin rules can change. Associated layouts and themes replace current settings after successful verification.");
+        ImGui.TextWrapped("Only the listed managed plugin rules can change. Attached layouts, themes and HUD settings replace current choices after successful verification.");
         ImGui.BeginDisabled(stale || coordinator.IsBusy);
         if (ImGui.Button(undoReview ? "Confirm undo" : "Confirm and apply"))
         {
@@ -217,8 +218,8 @@ public sealed partial class MainWindow
     {
         static string Attachments(PluginProfile p) => string.Join(" · ",
             p.HubLayout == null ? "Hub unchanged" : "Dashboard and Quick Launch",
-            p.HudLayout == null ? "HUD unchanged" : "HUD layout",
-            p.AppearanceJson == null ? "Theme unchanged" : "Theme preset") +
+            p.HudLayout == null ? "HUD layout unchanged" : "HUD layout",
+            p.AppearanceJson == null ? "Plugin theme unchanged" : "Theme preset") +
             string.Concat(AppearanceParts.Targets.Where(t=>AppearanceParts.Get(p,t.Id)!=null).Select(t=>" · "+t.Label));
         static string State(ProfilePluginState s) => s == ProfilePluginState.LeaveAlone ? "Leave alone" : s.ToString();
         ImGui.TextWrapped($"A · {Attachments(a)}");

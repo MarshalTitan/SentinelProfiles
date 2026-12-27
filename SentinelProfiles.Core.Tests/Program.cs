@@ -20,7 +20,7 @@ var tests = new (string Name, Func<Task> Run)[]
     ("Profile and character appearances are opt-in, independent and one-shot", TestAppearanceRestore),
     ("Schema-one configurations migrate explicitly to Classic", TestThemeMigration),
     ("Modern minimized window state and expanded size persist", TestModernWindowStatePersistence),
-    ("Reviewed per-profile tracker and native settings", TestLinkedSettings),
+    ("Reviewed per-profile tracker, native and shared HUD settings", TestLinkedSettings),
     ("Preview, manual drift, attachment and history retention", TestReview),
     ("Validated settings backup excludes rule and appearance data", TestReviewBackup),
     ("Apply orders disables before enables and leaves unmanaged plugins alone", TestApplyOrdering),
@@ -390,20 +390,49 @@ static Task TestLinkedSettings()
             _=>null
         };
     }
+    const string hud="""{"Schema":1,"Elements":{"casts":{"Mode":2}}}""";
+    var payload=hud;
+    var applied=0;
+    // A local adapter stands in for the shared library, which owns its schema.
+    var studio=new AppearanceParts.Studio(()=>payload,(json,apply)=>
+    {
+        if(json!=hud)return false;
+        if(apply)applied++;
+        return true;
+    });
     foreach(var (id,_,_) in AppearanceParts.Targets)
-        Assert(AppearanceParts.Edit(p,id,false,Request),"Capture "+id);
+        Assert(AppearanceParts.Edit(p,id,false,Request,studio),"Capture "+id);
     var saved=JsonSerializer.Deserialize<PluginProfile>(JsonSerializer.Serialize(p.Clone("Copy")))!;
-    Assert(Review.Same(p,saved) && saved.TrackerAppearance==tracker && saved.PrismAppearance==prism && saved.PinsAppearance==pins,
-        "Settings lost on snapshot or reload");
+    Assert(Review.Same(p,saved) && saved.TrackerAppearance==tracker && saved.PrismAppearance==prism &&
+        saved.PinsAppearance==pins && saved.StudioAppearance==hud && applied==0 && calls.Count==3,
+        "Settings lost on snapshot or reload, or capture changed a renderer");
     calls.Clear();
-    Assert(AppearanceParts.Restore(p,false,Request).Count()==3 && calls.Count==0,"Failed run must not dispatch");
-    Assert(AppearanceParts.Restore(p,true,Request).All(x=>x.EndsWith("applied.")) && calls.Count==3 &&
+    Assert(AppearanceParts.Restore(p,false,Request,studio).Count()==4 && calls.Count==0 && applied==0,
+        "Failed run must not dispatch");
+    Assert(AppearanceParts.Restore(p,true,Request,studio).All(x=>x.EndsWith("applied.")) && calls.Count==3 && applied==1 &&
         calls.Contains("SentinelPrism.Control.v1 restore:"+prism) && calls.Contains("SentinelGoals.Pins.v1 set:"+pins),
         "Restore channels or ordering");
-    Assert(!AppearanceParts.Edit(p,"pins",false,(_,_)=>"""{"Enabled":true,"ShareHud":true}""") &&
-        !AppearanceParts.Edit(p,"prism",false,(_,_)=>"""{"Groups":[],"Finish":{"Theme":"Ember"},"Enabled":true}""") &&
-        !AppearanceParts.Edit(p,"tracker",false,(_,_)=>throw new Exception()) && Review.Same(p,saved),"Bad provider mutated a profile");
-    Assert(AppearanceParts.Edit(p,"pins",true,Request) && !Review.Same(p,saved),"Detaching invalidates a pending review");
+    Assert(!AppearanceParts.Edit(p,"pins",false,(_,_)=>"""{"Enabled":true,"ShareHud":true}""",studio) &&
+        !AppearanceParts.Edit(p,"prism",false,(_,_)=>"""{"Groups":[],"Finish":{"Theme":"Ember"},"Enabled":true}""",studio) &&
+        !AppearanceParts.Edit(p,"tracker",false,(_,_)=>throw new Exception(),studio) &&
+        !AppearanceParts.Edit(p,"unknown",false,Request,studio) && Review.Same(p,saved),"Bad provider mutated a profile");
+    foreach(var invalid in new[]{"","{}",new string('x',16385)})
+    {
+        payload=invalid;
+        Assert(!AppearanceParts.Edit(p,"studio",false,Request,studio) && Review.Same(p,saved),"Bad HUD capture overwrote a profile");
+    }
+    Assert(AppearanceParts.Edit(p,"studio",true,Request,studio) && !Review.Same(p,saved),"Detaching HUD invalidates a pending review");
+    Assert(AppearanceParts.Edit(p,"pins",true,Request,studio) && p.PinsAppearance==null,"Detach pins");
+    calls.Clear();
+    var legacy=JsonSerializer.Deserialize<PluginProfile>("{}")!;
+    Assert(!AppearanceParts.Any(legacy) && !AppearanceParts.Restore(legacy,true,Request,studio).Any() &&
+        applied==1 && calls.Count==0,"An existing profile must preserve manual HUD choices");
+    legacy.StudioAppearance=hud;
+    Assert(AppearanceParts.Any(legacy) && AppearanceParts.Restore(legacy,true,Request,studio).Single().EndsWith("applied.") &&
+        applied==2 && calls.Count==0,"Shared HUD appearance required another provider");
+    legacy.StudioAppearance="{}";
+    Assert(AppearanceParts.Restore(legacy,true,Request,studio).Single().Contains("skipped") && applied==2,
+        "Invalid saved appearance accepted");
     Assert(!AppearanceData.Valid("tracker","""{"Enabled":true,"X":-1,"Y":0}""") &&
         !AppearanceData.Valid("pins","""{"Enabled":true,"Enabled":false}"""),"Invalid setting accepted");
     return Task.CompletedTask;

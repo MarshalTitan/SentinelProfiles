@@ -37,6 +37,7 @@ public sealed partial class Plugin : IDalamudPlugin
     private readonly ConfigurationSaveQueue configurationSaves;
     private readonly ProfileLooks looks;
     private readonly IDisposable appearance;
+    private readonly IDisposable hudStudio;
     private bool pendingSaveWarningShown;
     private readonly HubProfilesIpc? hubIpc;
     private DateTime nextDisplayNameRefreshUtc = DateTime.MinValue;
@@ -58,6 +59,7 @@ public sealed partial class Plugin : IDalamudPlugin
         applicationCoordinator = new ApplicationCoordinator(applicationEngine, Profiles, Log);
         driftDetector = new DriftDetector(safetyPolicy);
         appearance = Appearance.Attach(PluginInterface, "SentinelProfiles");
+        hudStudio = HudStudio.Connect(PluginInterface, "SentinelProfiles", Framework, ClientState, PlayerState);
         mainWindow = new MainWindow(
             Configuration,
             looks,
@@ -145,6 +147,7 @@ public sealed partial class Plugin : IDalamudPlugin
         profileBar.Dispose();
         windows.RemoveAllWindows();
         mainWindow.Dispose();
+        hudStudio.Dispose();
         appearance.Dispose();
         applicationCoordinator.Dispose();
         runtime.Dispose();

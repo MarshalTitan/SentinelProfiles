@@ -11,6 +11,7 @@ public sealed class PluginProfile
     public string? TrackerAppearance { get; set; }
     public string? PinsAppearance { get; set; }
     public string? PrismAppearance { get; set; }
+    public string? StudioAppearance { get; set; }
     public string? HubLayout { get; set; }
     public string? HudLayout { get; set; }
     public string? AppearanceJson { get; set; }
@@ -51,6 +52,7 @@ public sealed class PluginProfile
         TrackerAppearance = TrackerAppearance,
         PinsAppearance = PinsAppearance,
         PrismAppearance = PrismAppearance,
+        StudioAppearance = StudioAppearance,
         HubLayout = HubLayout,
         HudLayout = HudLayout,
         PluginStates = PluginStates.ToDictionary(

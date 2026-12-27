@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SentinelCore.UI;
 using SentinelProfiles.Core;
 using SentinelProfiles.Models;
 
@@ -6,7 +7,12 @@ namespace SentinelProfiles;
 
 public sealed partial class Plugin
 {
-    internal static string? ExchangeLook(string channel,string command)
+    private static readonly AppearanceParts.Studio Studio = new(HudStudio.Export,HudStudio.Import);
+
+    internal static bool EditLook(PluginProfile profile,string id,bool remove)
+        => AppearanceParts.Edit(profile,id,remove,ExchangeLook,Studio);
+
+    private static string? ExchangeLook(string channel,string command)
     {
         var ipc=PluginInterface.GetIpcSubscriber<string,string>(channel);
         return ipc.HasFunction ? ipc.InvokeFunc(command) : null;
@@ -23,12 +29,12 @@ public sealed partial class Plugin
         if(parts.Length==3)
         {
             if(parts[0] is not ("capture" or "remove") ||
-                !AppearanceParts.Edit(profile,parts[2],parts[0]=="remove",ExchangeLook))return "";
+                !EditLook(profile,parts[2],parts[0]=="remove"))return "";
             SaveConfiguration();
         }
         else if(parts[0]=="review")mainWindow.Preview(profile);
         else if(parts[0]!="status")return "";
         return JsonSerializer.Serialize(new {Id=profile.Id.ToString("D"),Tracker=profile.TrackerAppearance!=null,
-            Pins=profile.PinsAppearance!=null,Prism=profile.PrismAppearance!=null});
+            Pins=profile.PinsAppearance!=null,Prism=profile.PrismAppearance!=null,Studio=profile.StudioAppearance!=null});
     }
 }

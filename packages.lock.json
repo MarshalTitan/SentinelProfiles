@@ -16,17 +16,17 @@
       },
       "MarshalTitan.SentinelCore.UI": {
         "type": "Direct",
-        "requested": "[0.11.0.1, 0.11.0.1]",
-        "resolved": "0.11.0.1",
-        "contentHash": "dP3Ic2pbw1NImlhmfHYLYcVrDb2Euho5Y14h5pYKb4VGbW4wQpDGTE/8tiaBnOe8ngT5pTMljFGlGbKFKqJsug==",
+        "requested": "[0.12.0.1, 0.12.0.1]",
+        "resolved": "0.12.0.1",
+        "contentHash": "dSps+wOGw5737zFtXCIKB48+dYrkLv8LtkYyKhWCI7GBHvsVBr7FwZT14579SPW4/t9BhYFoPi6SoXGto0GFAw==",
         "dependencies": {
-          "MarshalTitan.SentinelCore": "0.11.0.1"
+          "MarshalTitan.SentinelCore": "0.12.0.1"
         }
       },
       "MarshalTitan.SentinelCore": {
         "type": "Transitive",
-        "resolved": "0.11.0.1",
-        "contentHash": "gCGkKiSMCJGuoTTkC0AatPTpCqipKLgR65TwAbQN6mVlgvtKzc1rLV50U8xiL9ToY7LqD0glO+wOuVHNMQX+vw=="
+        "resolved": "0.12.0.1",
+        "contentHash": "FZNPpj+pe3V29xiFBHunfBbTfduC8GyHTgcjUvrZ3F7IpVDrLPbaVlvXXKfyctMlz1GbyWU73OlFsCdmF7XrWw=="
       }
     }
   }
