@@ -433,6 +433,8 @@ static Task TestLinkedSettings()
     legacy.StudioAppearance="{}";
     Assert(AppearanceParts.Restore(legacy,true,Request,studio).Single().Contains("skipped") && applied==2,
         "Invalid saved appearance accepted");
+    Assert(AppearanceData.Valid("prism","""{"Finish":{"Theme":"Obsidian"},"Groups":[],"ReadableText":true,"StrongText":false}""") &&
+        !AppearanceData.Valid("prism","""{"Finish":{"Theme":"Obsidian"},"Groups":[],"ReadableText":123}"""),"Prism contrast preference type or restore contract");
     Assert(!AppearanceData.Valid("tracker","""{"Enabled":true,"X":-1,"Y":0}""") &&
         !AppearanceData.Valid("pins","""{"Enabled":true,"Enabled":false}"""),"Invalid setting accepted");
     return Task.CompletedTask;

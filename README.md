@@ -1,5 +1,9 @@
 # Sentinel Profiles
 
+## Appearance controls in 0.2.5.1
+
+Reviewed Prism backups accept automatic text contrast and stronger lettering. Restoring an earlier backup keeps the current contrast preferences. Existing HUD Studio attachments, native approval and profile associations stay unchanged.
+
 ## Shared HUD appearance
 
 Open **Compare, layouts and history → Associated layouts** and choose **Capture HUD elements and rendering**. The same action is available from **Hub → Appearance → Profiles and backups**. It records the character’s shared Prism and HUD styling, theme inheritance and rendering choices. Capturing settings leaves live appearance unchanged. A saved profile or snapshot retains its copy until you replace or detach it.

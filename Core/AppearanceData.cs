@@ -37,7 +37,7 @@ internal static class AppearanceData
                         "BackgroundEconomy" or "Preload" or "Discovery" or "Automatic" or "NewWindows" or "Controls" or
                         "Textures" or "Variations" or "Partial" or "AfterUpdate" or "Remember" or "Notify" or "ReportUnsupported" or
                         "Combat" or "Crowded" or "Buttons" or "CrystalIcons" or "CrystalJobIcons" or "Tabs" or "Rails" or
-                        "Checks" or "Panels" or "PackOnly" or "Sync"=>Flag(x.Value),
+                        "ReadableText" or "StrongText" or "Checks" or "Panels" or "PackOnly" or "Sync"=>Flag(x.Value),
                         _=>false
                     }),
                 _=>false
